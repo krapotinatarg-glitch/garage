@@ -1,0 +1,1087 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>Мой гараж</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: деловой и спокойный, как хорошее автомобильное приложение
+   IDEA: сервисная книжка + приборная панель — пробег как одометр, ТО как шкалы износа
+   PICTURE: карточка машины с силуэтом и крупным одометром, полоски ресурса до ТО
+   COLOUR and TYPE: белый/графит, сигнальный оранжевый для «пора», Manrope + моно для цифр
+   LAYOUT: колонка как в телефоне, нижние вкладки, формы в выезжающей шторке */
+:root{color-scheme:light dark;--bg:light-dark(#f3f4f6,#111315);--card:light-dark(#ffffff,#1c1f22);--ink:light-dark(#14171a,#eef0f2);--hint:light-dark(#6b7280,#9aa1a9);--line:light-dark(#e5e7eb,#2b3035);--acc:#ff5a1f;--ok:#1f9d55;--warn:#e8a200;--bad:#e5342a;--btn:light-dark(#14171a,#eef0f2);--btnt:light-dark(#fff,#111315)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Manrope,system-ui,sans-serif;overflow-x:clip}
+.app{max-width:520px;margin:0 auto;padding:16px 16px 96px}
+h1{font-size:26px;line-height:1.1;margin:4px 0 2px;font-weight:800}
+h2{font-size:19px;margin:22px 0 10px;font-weight:800}
+.sub{color:var(--hint);font-size:14px}
+.card{background:var(--card);border-radius:18px;padding:16px;margin-bottom:12px;border:1px solid var(--line)}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.sp{flex:1}
+.num{font-family:"JetBrains Mono",ui-monospace,monospace;white-space:nowrap}
+.odo{display:flex;gap:3px;margin:6px 0}.odo span{background:var(--ink);color:var(--card);font:500 26px/1 "JetBrains Mono",monospace;padding:8px 6px;border-radius:6px}
+.car svg{width:100%;height:auto;display:block;margin:4px 0 8px}
+button,.btn{font:600 15px Manrope,sans-serif;border:0;border-radius:12px;min-height:44px;padding:0 16px;background:var(--btn);color:var(--btnt);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+button.small{min-height:36px;padding:0 12px;font-size:14px}
+button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+label{display:block;font-size:13px;color:var(--hint);margin:10px 0 4px}
+input,select,textarea{width:100%;font:16px Manrope,sans-serif;padding:11px 12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.g2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 10px}
+.bar{height:8px;border-radius:8px;background:var(--line);overflow:hidden;margin:8px 0 4px}.bar i{display:block;height:100%;border-radius:8px}
+.tag{font-size:12px;font-weight:600;padding:3px 8px;border-radius:20px;white-space:nowrap}
+.t-ok{background:color-mix(in srgb,var(--ok) 16%,transparent);color:var(--ok)}.t-warn{background:color-mix(in srgb,var(--warn) 20%,transparent);color:#a87400}.t-bad{background:color-mix(in srgb,var(--bad) 16%,transparent);color:var(--bad)}
+.item{padding:12px 0;border-top:1px solid var(--line)}.item:first-child{border-top:0;padding-top:0}
+.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom)}
+.tabs div{display:flex;max-width:520px;width:100%}
+.tabs button{flex:1;background:none;color:var(--hint);border-radius:0;flex-direction:column;font-size:12px;min-height:60px;gap:2px}
+.tabs button.on{color:var(--acc)}.tabs svg{width:22px;height:22px}
+.sheet{position:fixed;inset:0;background:rgb(0 0 0/.45);display:none;align-items:flex-end;justify-content:center;z-index:9}
+.sheet.on{display:flex}.sheet>div{background:var(--card);width:100%;max-width:520px;border-radius:20px 20px 0 0;padding:18px 16px 24px;max-height:90vh;overflow:auto;animation:up .2s ease-out}
+@keyframes up{from{transform:translateY(40px);opacity:0}}@media(prefers-reduced-motion:reduce){.sheet>div{animation:none}}
+.w-now{display:flex;align-items:center;gap:16px}.w-now .t{font-size:52px;font-weight:800;line-height:1}
+.days{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:12px}.days div{background:var(--bg);border-radius:12px;padding:8px;text-align:center;font-size:13px}
+.tip{padding:10px 12px;border-radius:12px;background:var(--bg);margin-top:8px;font-size:14px;border-left:4px solid var(--acc)}
+.links{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:10px}
+.links a{background:var(--bg);border:1px solid var(--line);color:var(--ink);border-radius:12px;padding:12px;text-decoration:none;font-weight:600;font-size:14px}
+.links a small{display:block;color:var(--hint);font-weight:400}
+.empty{color:var(--hint);text-align:center;padding:18px 8px;font-size:14px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.chips button{min-height:34px;font-size:13px;padding:0 10px;background:var(--bg);color:var(--ink);border:1px solid var(--line)}
+[hidden]{display:none!important}
+
+.hero{position:relative;border-radius:22px;overflow:hidden;aspect-ratio:4/3;max-height:340px;width:100%;background:var(--ink);margin-bottom:4px}
+.hero img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.hero::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgb(0 0 0/.35) 0%,transparent 35%,transparent 45%,rgb(0 0 0/.75) 100%)}
+.hero.nophoto{background:linear-gradient(160deg,#2a2f35,#14171a)}.hero.nophoto svg{position:absolute;left:8%;right:8%;top:18%;width:84%;--ink:#e9ecef;--bg:#2a2f35;--card:#14171a}.hero.nophoto::after{background:linear-gradient(180deg,transparent 50%,rgb(0 0 0/.6))}
+.hero-top{position:absolute;top:12px;left:12px;right:12px;z-index:2;display:flex;justify-content:space-between;align-items:flex-start;gap:8px}.hero-top .btn,.hero-top button{background:rgb(255 255 255/.92);color:#14171a;min-height:36px;padding:0 12px;font-size:14px}
+.hero-txt{position:absolute;left:16px;right:16px;bottom:14px;z-index:2;color:#fff}.hero-txt p{margin:0;font-size:14px;opacity:.9}.hero-txt h1{color:#fff;margin:2px 0;text-wrap:balance}
+.hero-ph{position:absolute;right:12px;bottom:14px;z-index:2;background:rgb(255 255 255/.92);color:#14171a}
+.prev{width:64px;height:48px;object-fit:cover;border-radius:8px}
+input[type=file]{padding:8px;font-size:14px}
+
+.seg{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.opt{position:relative}.opt input{position:absolute;opacity:0;pointer-events:none}
+.opt span{display:inline-flex;align-items:center;min-height:38px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-size:14px;font-weight:600;cursor:pointer}
+.opt input:checked+span{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 12%,var(--card))}
+.opt input:focus-visible+span{outline:3px solid var(--acc);outline-offset:2px}
+.calc{margin-top:12px;padding:10px 12px;border-radius:12px;background:var(--bg);font-size:14px;border-left:4px solid var(--line)}
+.calc.ok{border-color:var(--ok)}.calc.warn{border-color:var(--warn)}.calc.bad{border-color:var(--bad)}
+.note{font-size:13px;color:var(--hint);margin:8px 0 0}
+.step{font-size:13px;font-weight:600;color:var(--acc)}
+button.link{background:none;color:var(--acc);min-height:32px;padding:0;font-size:14px;font-weight:600;border-radius:0}
+textarea{resize:vertical}
+:root{--c-fuel:#e8601c;--c-serv:light-dark(#2f6fb0,#5b93d1)}
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.kpis .card{padding:12px;margin:0}.big{font-size:24px;font-weight:800;line-height:1.1;display:block;margin-top:4px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--hint)}.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.cols{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;margin-top:10px}
+.col{display:grid;grid-template-rows:170px auto;background:none;color:var(--ink);padding:0;min-height:0;border-radius:8px;font-weight:600}
+.col:hover .stack,.col.on .stack{filter:brightness(1.08)}.col.on .lab{color:var(--acc)}
+.col .tot{font-size:11px;color:var(--hint);line-height:1;padding-bottom:4px;white-space:nowrap}.col .area{height:170px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;border-bottom:1px solid var(--line)}
+.stack{width:62%;max-width:40px;display:flex;flex-direction:column;gap:2px}.stack i{display:block;min-height:3px}.stack i:first-child{border-radius:4px 4px 0 0}
+.s-fuel{background:var(--c-fuel)}.s-serv{background:var(--c-serv)}.col .lab{font-size:12px;color:var(--hint);padding-top:4px}
+.kv{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr);gap:6px 12px;font-size:15px}.kv dt{color:var(--hint)}.kv dd{margin:0;font-weight:600}
+.help{margin-top:10px;background:var(--bg);border-radius:12px;padding:10px 12px;font-size:14px}.help summary{cursor:pointer;font-weight:600;color:var(--acc);min-height:28px}.help ol{padding-left:20px;margin:8px 0}.help ul{padding-left:18px;margin:6px 0}.help li{margin:6px 0}
+.tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}
+.tool{flex-direction:column;align-items:flex-start;justify-content:flex-start;text-align:left;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:16px;padding:14px;min-height:96px;gap:4px}
+.tool b{font-size:15px}.tool span{font-size:13px;font-weight:400;color:var(--hint);line-height:1.35}
+.chk{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line);font-size:15px;color:var(--ink);margin:0;cursor:pointer}.chk input{width:22px;height:22px;flex:none;margin-top:1px;accent-color:var(--ok)}
+.chk input:checked+span{color:var(--hint);text-decoration:line-through}
+.thumb{width:44px;height:44px;min-height:44px;padding:0;border-radius:8px;overflow:hidden;flex:none;background:var(--bg)}.thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.park-photo{width:100%;border-radius:12px;margin:10px 0 0;max-height:260px;object-fit:cover}
+.insp-row{width:100%;display:flex;gap:8px;align-items:center;background:none;color:var(--ink);border-top:1px solid var(--line);border-radius:0;padding:12px 0;font-weight:400}.insp-row:first-child{border-top:0;padding-top:0}
+.trip-res{display:flex;flex-direction:column;padding:4px 0 6px}.trip-res .big{font-size:40px}
+.toast{position:fixed;left:50%;bottom:80px;transform:translateX(-50%);background:var(--ink);color:var(--card);padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:10}.toast.on{opacity:1}
+</style>
+</head>
+<body>
+<div class="app" id="app"><h1>Мой гараж</h1><p class="sub">Загрузка…</p></div>
+<nav class="tabs" id="tabs" hidden><div>
+<button data-t="garage"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 13l2-5a2 2 0 012-1h10a2 2 0 012 1l2 5v5h-3v-2H6v2H3z"/><circle cx="7.5" cy="13.5" r="1"/><circle cx="16.5" cy="13.5" r="1"/></svg>Машина</button>
+<button data-t="service"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.7 6.3a4 4 0 01-5.4 5.4L4 17l3 3 5.3-5.3a4 4 0 015.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></svg>ТО</button>
+<button data-t="costs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M16 15h2"/><path d="M6 6l9-3 2 3"/></svg>Расходы</button>
+<button data-t="weather"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="9" r="3"/><path d="M9 2v2M2 9h2M4 4l1.4 1.4M7 20h10a4 4 0 000-8 5 5 0 00-9 2 3 3 0 00-1 6z"/></svg>Погода</button>
+<button data-t="tools"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg>Ещё</button>
+</div></nav>
+<div class="sheet" id="sheet"><div id="sheetBody"></div></div>
+<div class="toast" id="toast"></div>
+<script>
+{
+const tg = window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.initData !== undefined ? window.Telegram.WebApp : null;
+const inTg = !!(tg && tg.initData);
+const KINDS = ['Замена масла и масляного фильтра','Воздушный фильтр','Салонный фильтр','Свечи зажигания','Свечи накала','Топливный фильтр','Тормозная жидкость','Тормозные колодки','Антифриз','Масло в коробке передач','Ремень/цепь ГРМ','Шиномонтаж','Аккумулятор','Другое'];
+const PRESETS = [['Замена масла и масляного фильтра',10000,12],['Воздушный фильтр',30000,24],['Салонный фильтр',15000,12],['Свечи зажигания',60000,48],['Тормозная жидкость',0,24],['Антифриз',60000,48]];
+let D = null, tab = 'garage', wx = null, wxErr = '';
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad = n => String(n).padStart(2,'0');
+const today = () => { const d = new Date(); return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); };
+const pd = s => { const [y,m,d] = String(s).split('-').map(Number); return new Date(y,(m||1)-1,d||1); };
+const fd = s => s ? pd(s).toLocaleDateString('ru-RU',{day:'numeric',month:'short',year:'numeric'}) : '—';
+const km = n => Number(n||0).toLocaleString('ru-RU')+' км';
+const uid = () => Math.random().toString(36).slice(2,9);
+const car = () => D.cars.find(c => c.id === D.active) || D.cars[0];
+const haptic = t => { try { tg && tg.HapticFeedback.notificationOccurred(t||'success'); } catch(e){} };
+const toast = t => { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => el.classList.remove('on'), 1800); };
+
+/* ---------- хранение: только на этом устройстве. На серверы (ни свои, ни чужие) данные не уходят.
+   Чтобы не потерять их при смене телефона — резервная копия в «Анкете». ---------- */
+const KEY = 'garage-v1';
+async function load(){
+  let raw = null; try { raw = localStorage.getItem(KEY); } catch(e){}
+  try { D = raw ? JSON.parse(raw) : null; } catch(e){ D = null; }
+  if (D) { D.docs = D.docs || []; D.fuel = D.fuel || []; }
+}
+function save(){
+  try { localStorage.setItem(KEY, JSON.stringify(D)); }
+  catch(e){ toast('Память телефона для приложения заполнена — удалите лишние фото'); }
+}
+function setKm(c, n){
+  if (n === c.mileage && c.mileageTs) return;
+  c.mileage = n; c.mileageTs = Date.now();
+  (c.kmLog = c.kmLog || []).push({d: today(), km: n});
+  if (c.kmLog.length > 60) c.kmLog = c.kmLog.slice(-60);
+}
+
+/* ---------- расчёт ТО ---------- */
+const OIL = 'Замена масла и масляного фильтра', PLUG = 'Свечи зажигания', GLOW = 'Свечи накала', FUEL = 'Топливный фильтр', GEAR = 'Масло в коробке передач', BRAKE = 'Тормозная жидкость', COOL = 'Антифриз';
+/* следующая замена по пробегу: обычный интервал, «вместе с маслом» или заданный пробег */
+function nextKm(p, c, list){
+  list = list || D.plans;
+  if (p.sto) return null;
+  if (p.withOil) { const o = list.find(x => x.carId === p.carId && x.kind === OIL); return o && !o.sto && o.lastKm != null && o.everyKm ? o.lastKm + o.everyKm : null; }
+  if (p.dueKm) return p.dueKm;
+  return p.everyKm && p.lastKm != null ? p.lastKm + p.everyKm : null;
+}
+const ymd = d => d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const addDays = n => { const d = pd(today()); d.setDate(d.getDate() + Math.round(n)); return ymd(d); };
+const fds = s => { const d = pd(s); return d.toLocaleDateString('ru-RU', d.getFullYear() === new Date().getFullYear() ? {day:'numeric', month:'short'} : {day:'numeric', month:'short', year:'numeric'}); };
+/* сколько км в день: по истории пробега, а если её мало — по ответу из анкеты */
+function perDay(c){
+  const l = (c.kmLog || []).filter(x => (pd(today()) - pd(x.d)) / 864e5 <= 365);
+  if (l.length >= 2) { const a = l[0], b = l[l.length-1], d = (pd(b.d) - pd(a.d)) / 864e5; if (d >= 10 && b.km > a.km) return (b.km - a.km) / d; }
+  return (+c.kmMonth || 0) / 30.4 || null;
+}
+function status(p, c, list){
+  if (p.sto) return {text: p.kind === COOL ? 'Состояние неизвестно — на СТО: проверить качество или заменить' : 'Когда меняли, неизвестно — заменить на СТО', lvl:'bad', frac:1, nk:null, due: today()};
+  const res = [], a = p.approx ? '≈ ' : ''; let frac = 0, kmLeft = null, daysLeft = null;
+  const nk = nextKm(p, c, list);
+  if (nk != null) { kmLeft = nk - c.mileage; const span = (p.withOil || p.dueKm) ? Math.max(1, nk - (p.setKm ?? c.mileage)) : p.everyKm; frac = Math.max(frac, 1 - kmLeft / span); }
+  if (p.everyMonths && p.lastDate && !p.withOil && !p.dueKm) { const due = pd(p.lastDate); due.setMonth(due.getMonth() + +p.everyMonths); daysLeft = Math.round((due - pd(today())) / 864e5); frac = Math.max(frac, 1 - daysLeft / (p.everyMonths * 30.4)); }
+  if (p.withOil) res.push('вместе со следующей заменой масла');
+  if (kmLeft !== null) res.push(kmLeft === 0 ? 'пора менять' : kmLeft > 0 ? a+'через '+km(kmLeft) : a+'просрочено на '+km(-kmLeft));
+  if (daysLeft !== null) res.push(daysLeft >= 0 ? 'через '+daysLeft+' дн.' : 'просрочено на '+(-daysLeft)+' дн.');
+  const lvl = (kmLeft !== null && kmLeft < 0) || (daysLeft !== null && daysLeft < 0) ? 'bad' : ((kmLeft !== null && kmLeft < 1000) || (daysLeft !== null && daysLeft < 30) || frac > .85) ? 'warn' : 'ok';
+  const cand = [], v = perDay(c);
+  if (kmLeft !== null) cand.push(kmLeft <= 0 ? today() : v ? addDays(kmLeft / v) : null);
+  if (daysLeft !== null) cand.push(daysLeft < 0 ? today() : addDays(daysLeft));
+  const due = cand.filter(Boolean).sort()[0] || null;
+  if (due && due > today()) res.push('≈ к '+fds(due));
+  return {text: res.join(' · '), lvl, frac: Math.min(1, Math.max(0, frac)), nk, due};
+}
+const LBL = {ok:'В норме', warn:'Скоро', bad:'Пора'};
+const COL = {ok:'var(--ok)', warn:'var(--warn)', bad:'var(--bad)'};
+function planHTML(p, c, full){
+  const s = status(p, c);
+  return `<div class="item"><div class="row"><b class="sp">${esc(p.kind)}</b><span class="tag t-${s.lvl}">${LBL[s.lvl]}</span></div>
+  <div class="bar"><i style="width:${Math.round(s.frac*100)}%;background:${COL[s.lvl]}"></i></div>
+  <div class="row"><span class="sub sp">${esc(s.text)}</span>${full?`<button class="small ghost" data-done="${esc(p.id)}">Сделано</button><button class="small ghost" data-delplan="${esc(p.id)}" aria-label="Удалить">✕</button>`:''}</div>
+  ${full?`<div class="sub">${planInfo(p, s)}</div>${s.due?`<button class="link" data-cal="p:${esc(p.id)}">Напомнить в календаре</button>`:''}`:''}</div>`;
+}
+function planInfo(p, s){
+  const iv = [p.everyKm ? km(p.everyKm) : '', p.everyMonths ? p.everyMonths+' мес.' : ''].filter(Boolean).join(' или ');
+  const last = p.sto ? 'последняя замена неизвестна' : p.withOil ? 'заменить вместе с маслом' : p.dueKm ? 'замена запланирована' :
+    'последний раз '+(p.approx?'≈ ':'')+[p.lastDate ? fd(p.lastDate) : '', p.lastKm != null ? km(p.lastKm) : ''].filter(Boolean).join(', ');
+  return (iv ? 'Интервал: '+iv+' · ' : '') + last + (s.nk != null ? ' · следующая на '+km(s.nk) : '');
+}
+const clearFlags = p => { delete p.sto; delete p.approx; delete p.withOil; delete p.dueKm; delete p.setKm; };
+const carPlans = c => D.plans.filter(p => p.carId === c.id).sort((a,b) => status(b,c).frac - status(a,c).frac);
+
+/* ---------- экраны ---------- */
+const CAR_SVG = `<svg viewBox="0 0 400 120" aria-hidden="true"><ellipse cx="200" cy="108" rx="170" ry="7" fill="currentColor" opacity=".08"/><path d="M28 86c0-12 6-20 22-23l52-8 40-24c10-6 20-8 34-8h70c16 0 28 4 40 14l26 20 44 6c14 2 20 10 20 22v8c0 4-3 6-6 6H34c-4 0-6-3-6-6z" fill="var(--ink)"/><path d="M150 38c8-5 16-6 26-6h34v26h-86zM222 32h36c10 0 18 3 26 10l16 16h-78z" fill="var(--bg)" opacity=".85"/><circle cx="104" cy="94" r="20" fill="var(--card)" stroke="var(--ink)" stroke-width="8"/><circle cx="304" cy="94" r="20" fill="var(--card)" stroke="var(--ink)" stroke-width="8"/><rect x="352" y="68" width="16" height="6" rx="3" fill="var(--acc)"/></svg>`;
+
+function vGarage(){
+  const c = car(); const plans = carPlans(c); const urgent = plans.slice(0,3);
+  const digits = String(c.mileage).padStart(6,'0').split('').map(d=>`<span>${d}</span>`).join('');
+  const others = D.cars.length > 1 ? `<div class="chips">${D.cars.map(x=>`<button data-car="${esc(x.id)}" style="${x.id===c.id?'border-color:var(--acc)':''}">${esc(x.brand)} ${esc(x.model)}</button>`).join('')}</div>` : '';
+  return `<div class="hero${c.photo?'':' nophoto'}">${c.photo ? `<img src="${esc(c.photo)}" alt="${esc(c.brand)} ${esc(c.model)}">` : CAR_SVG}
+  <div class="hero-top"><label class="btn small" for="hero-file" tabindex="0">${c.photo?'Сменить фото':'+ Фото машины'}</label><button class="small" data-act="profile">Анкета</button></div>
+  <div class="hero-txt"><p>Привет, ${esc(D.profile.name||'водитель')}</p><h1>${esc(c.brand)} ${esc(c.model)}</h1><p>${esc(c.year||'')}${c.vin?' · VIN '+esc(c.vin):''}</p></div>
+  <input type="file" id="hero-file" accept="image/*" hidden></div>
+  ${others}
+  <div class="card car" style="margin-top:12px"><div class="sub">Пробег</div><div class="odo">${digits}</div>
+  <div class="row" style="margin-top:10px"><button data-act="mileage" class="sp">Обновить пробег</button><button class="ghost" data-act="editcar">Изменить</button></div></div>
+  ${c.mileageTs && Date.now() - c.mileageTs > 14*864e5 ? `<div class="tip">Пробег не обновлялся ${Math.floor((Date.now()-c.mileageTs)/864e5)} дн. Обновите его, чтобы прогноз ТО был точным.</div>` : ''}
+  <h2>Ближайшее обслуживание</h2>
+  <div class="card">${urgent.length ? urgent.map(p=>planHTML(p,c,false)).join('') : '<div class="empty">Пока нет плана ТО. Добавьте интервалы на вкладке «ТО».</div>'}</div>
+  <h2>Шины и аккумулятор</h2>${vTyres(c)}
+  <h2>Документы</h2>${vDocs(c)}
+  <h2>Паспорт машины</h2>${vPass(c)}
+  <div class="row"><button class="ghost sp" data-act="addcar">+ Добавить машину</button></div>`;
+}
+/* ---------- шины и аккумулятор ---------- */
+const SEASONS = ['Зимние шипованные','Зимние без шипов','Летние','Всесезонные'];
+const yearNow = () => new Date().getFullYear();
+const isWinter = s => /^Зимние/.test(s || '');
+const tyreOn = c => (c.tyres || []).find(t => t.onCar);
+const batAge = c => c.battery && c.battery.date ? (pd(today()) - pd(c.battery.date+'-01')) / 864e5 / 365.25 : null;
+const yrs = n => { const k = Math.floor(n), m10 = k % 10, m100 = k % 100; return k+' '+(m10===1&&m100!==11?'год':m10>=2&&m10<=4&&(m100<12||m100>14)?'года':'лет'); };
+function vTyres(c){
+  const ty = c.tyres || [];
+  const rows = ty.map(t => { const age = t.year ? yearNow() - +t.year : null; const old = age !== null && age >= 6;
+    return `<div class="item"><div class="row"><b class="sp">${esc(t.season)}${t.brand?' · '+esc(t.brand):''}</b><span class="tag ${t.onCar?'t-ok':''}" style="${t.onCar?'':'background:var(--bg);color:var(--hint)'}">${t.onCar?'На машине':'Хранение'}</span></div>
+    <div class="sub">${[t.size, t.year ? 'выпуск '+t.year+' ('+yrs(age)+')' : '', !t.onCar && t.where ? 'лежат: '+t.where : ''].filter(Boolean).map(esc).join(' · ')}</div>
+    ${old ? `<div class="tip" style="margin-top:6px">Шинам ${yrs(age)}: резина стареет даже без пробега. Перед сезоном проверьте трещины на боковинах и остаток протектора.</div>` : ''}
+    <div class="row" style="margin-top:6px">${t.onCar ? '' : `<button class="link" data-tyreon="${esc(t.id)}">Поставить на машину</button>`}<span class="sp"></span><button class="small ghost" data-tyreedit="${esc(t.id)}">Изменить</button><button class="small ghost" data-tyredel="${esc(t.id)}" aria-label="Удалить">✕</button></div></div>`; }).join('');
+  const a = batAge(c), b = c.battery;
+  const bat = b && b.date ? `<div class="item"><div class="row"><b class="sp">Аккумулятор${b.brand?' · '+esc(b.brand):''}</b><span class="tag ${a>=4?'t-warn':'t-ok'}">${a>=4?'Проверить':'В норме'}</span></div>
+    <div class="sub">установлен ${pd(b.date+'-01').toLocaleDateString('ru-RU',{month:'long',year:'numeric'})} · ${a<1?'меньше года':yrs(a)}${b.info?' · '+esc(b.info):''}</div>
+    ${a>=4?'<div class="tip" style="margin-top:6px">Аккумулятору больше 4 лет. Перед морозами проверьте заряд и пусковой ток на СТО или в магазине аккумуляторов.</div>':''}
+    <div class="row" style="margin-top:6px"><span class="sp"></span><button class="small ghost" data-act="battery">Изменить</button></div></div>`
+    : `<div class="item row"><span class="sp sub">Аккумулятор: не указан</span><button class="small ghost" data-act="battery">Указать</button></div>`;
+  return `<div class="card">${rows || '<div class="empty" style="padding-top:0">Добавьте комплекты шин — приложение подскажет, когда их менять и где лежит второй комплект.</div>'}${bat}
+    <div class="row" style="margin-top:12px"><button class="sp" data-act="addtyre">+ Комплект шин</button></div></div>`;
+}
+function tyreSheet(t){
+  const isNew = !t; t = t || {season: 'Зимние шипованные', onCar: !(car().tyres||[]).some(x=>x.onCar)};
+  sheet(`<h2 style="margin-top:0">${isNew?'Новый комплект шин':'Комплект шин'}</h2>
+    <label for="ts">Сезон</label><select id="ts">${SEASONS.map(s=>`<option${s===t.season?' selected':''}>${s}</option>`).join('')}</select>
+    <div class="g2"><div><label for="tb">Марка и модель</label><input id="tb" value="${esc(t.brand||'')}" placeholder="Например, Nordman 7"></div><div><label for="tz">Размер</label><input id="tz" value="${esc(t.size||'')}" placeholder="225/45 R17"></div></div>
+    <label for="ty">Год выпуска</label><input id="ty" class="num" inputmode="numeric" maxlength="4" value="${esc(t.year||'')}" placeholder="2021">
+    <p class="note">Год есть на боковине шины в коде DOT: последние 4 цифры — неделя и год. Например, 2321 — 23-я неделя 2021 года.</p>
+    <label for="tw">Где лежат, когда не на машине</label><input id="tw" value="${esc(t.where||'')}" placeholder="Гараж, балкон, шиномонтаж на хранении">
+    <label class="row" style="color:var(--ink);font-size:15px;margin-top:12px"><input type="checkbox" id="tc" style="width:22px;height:22px"${t.onCar?' checked':''}> Сейчас стоят на машине</label>`,
+    () => { const c = car(); c.tyres = c.tyres || []; const y = num(val('ty'));
+      const x = Object.assign(isNew ? {id: uid()} : t, {season: val('ts'), brand: val('tb'), size: val('tz'), year: y && y > 1980 && y <= yearNow() ? y : '', where: val('tw'), onCar: $('#tc').checked});
+      if (x.onCar) c.tyres.forEach(o => { if (o !== x) o.onCar = false; });
+      if (isNew) c.tyres.push(x); });
+}
+
+/* ---------- паспорт машины ---------- */
+const PASS = [['oil','Моторное масло','вязкость и допуск'],['oilVol','Объём масла','литров с фильтром'],['gear','Масло в коробке',''],['coolant','Антифриз','тип и объём'],['brakeFl','Тормозная жидкость','DOT 4 и т. п.'],
+  ['tyre','Размер шин',''],['press','Давление в шинах','перед / зад'],['wipers','Дворники','длины в мм'],['bulbs','Лампы','ближний, дальний, ПТФ'],['paint','Код краски','на табличке в проёме двери'],['filters','Фильтры (коды)','масляный, воздушный, салонный'],['other','Ещё','']];
+function vPass(c){
+  const p = c.passport || {}, rows = PASS.filter(([k]) => p[k]);
+  return `<div class="card">${rows.length ? `<dl class="kv" style="margin:0">${rows.map(([k,l]) => `<dt>${l}</dt><dd>${esc(p[k])}</dd>`).join('')}</dl>`
+    : '<div class="empty" style="padding-top:0">Запишите масло, размер шин, дворники, лампы — и в магазине не придётся ничего искать.</div>'}
+    <div class="row" style="margin-top:12px"><button class="sp" data-act="passport">${rows.length?'Изменить':'Заполнить'}</button>${rows.length?'<button class="ghost" data-act="passcopy">Скопировать</button>':''}</div></div>`;
+}
+
+/* ---------- заправки и расходы ---------- */
+const rub = n => Math.round(n).toLocaleString('ru-RU')+' ₽';
+const carFuel = c => D.fuel.filter(f => f.carId === c.id).sort((a,b) => a.km - b.km || a.date.localeCompare(b.date));
+/* расход «от полного бака до полного»: литры всех заправок между двумя полными / пройденные км */
+function fuelStats(c){
+  let lastFull = null, acc = 0, accSum = 0, L = 0, K = 0, S = 0; const per = {};
+  for (const f of carFuel(c)) {
+    if (lastFull === null) { if (f.full) lastFull = f.km; continue; }
+    acc += +f.liters; accSum += +f.sum;
+    if (f.full) { const dk = f.km - lastFull; if (dk > 0) { per[f.id] = acc / dk * 100; L += acc; K += dk; S += accSum; } lastFull = f.km; acc = 0; accSum = 0; }
+  }
+  return {avg: K ? L / K * 100 : null, rubKm: K ? S / K : null, per};
+}
+function monthsBack(n){ const d = pd(today()), out = []; for (let i = n-1; i >= 0; i--) { const x = new Date(d.getFullYear(), d.getMonth()-i, 1); out.push(x.getFullYear()+'-'+pad(x.getMonth()+1)); } return out; }
+const mName = (m, long) => pd(m+'-01').toLocaleDateString('ru-RU', long ? {month:'long', year:'numeric'} : {month:'short'}).replace('.','');
+const shortRub = n => n >= 10000 ? Math.round(n/1000)+' тыс' : n >= 1000 ? (n/1000).toFixed(1).replace('.',',')+' тыс' : String(Math.round(n));
+function monthData(c){
+  return monthsBack(6).map(m => ({m, fuel: D.fuel.filter(f => f.carId === c.id && f.date.startsWith(m)).reduce((s,f) => s + (+f.sum||0), 0),
+    serv: D.log.filter(l => l.carId === c.id && l.date.startsWith(m)).reduce((s,l) => s + (+l.cost||0), 0)}));
+}
+function vCosts(){
+  const c = car(), st = fuelStats(c), md = monthData(c), cur = md[md.length-1], max = Math.max(1, ...md.map(d => d.fuel + d.serv));
+  const fills = carFuel(c).slice().reverse();
+  return `<h1>Расходы</h1><p class="sub">${esc(c.brand)} ${esc(c.model)} · топливо и обслуживание</p>
+  <div class="kpis"><div class="card"><span class="sub">Средний расход</span><b class="big num">${st.avg ? st.avg.toFixed(1).replace('.',',') : '—'}</b><span class="sub">л/100 км</span></div>
+    <div class="card"><span class="sub">1 км пути</span><b class="big num">${st.rubKm ? st.rubKm.toFixed(2).replace('.',',') : '—'}</b><span class="sub">₽ на топливо</span></div>
+    <div class="card"><span class="sub">${mName(cur.m)}</span><b class="big num">${shortRub(cur.fuel + cur.serv)}</b><span class="sub">₽ всего</span></div></div>
+  ${st.avg ? '' : '<p class="note">Расход посчитается после двух заправок до полного бака: приложение делит залитые литры на пройденные километры.</p>'}
+  <h2>По месяцам</h2>
+  <div class="card"><div class="legend"><span><i style="background:var(--c-fuel)"></i>Топливо</span><span><i style="background:var(--c-serv)"></i>ТО и ремонт</span></div>
+    <div class="cols">${md.map((d,i) => { const tot = d.fuel + d.serv; return `<button class="col${i===md.length-1?' on':''}" data-month="${i}" title="${mName(d.m,true)}: топливо ${rub(d.fuel)}, ТО и ремонт ${rub(d.serv)}" aria-label="${mName(d.m,true)}: всего ${rub(tot)}">
+      <span class="area"><span class="tot num">${tot ? shortRub(tot) : ''}</span><span class="stack" style="height:${tot ? Math.max(4, Math.round(tot/max*140)) : 0}px">${d.serv?`<i class="s-serv" style="flex:${d.serv}"></i>`:''}${d.fuel?`<i class="s-fuel" style="flex:${d.fuel}"></i>`:''}</span></span><span class="lab">${mName(d.m)}</span></button>`; }).join('')}</div>
+    <p class="sub" id="mdetail" style="margin:10px 0 0">${monthLine(md[md.length-1])}</p></div>
+  ${vForecast(c)}
+  <h2>Заправки</h2>
+  <div class="card">${fills.length ? fills.map(f => `<div class="item"><div class="row"><b class="sp num">${String(f.liters).replace('.',',')} л · ${rub(f.sum)}</b><span class="sub num">${(f.sum/f.liters).toFixed(2).replace('.',',')} ₽/л</span></div>
+    <div class="row"><span class="sub sp">${fd(f.date)} · ${km(f.km)}${f.full?' · полный бак':''}${st.per[f.id]?' · расход '+st.per[f.id].toFixed(1).replace('.',',')+' л/100':''}</span><button class="small ghost" data-delfuel="${esc(f.id)}" aria-label="Удалить">✕</button></div></div>`).join('')
+    : '<div class="empty">Записывайте заправки — приложение посчитает реальный расход и сколько стоит километр.</div>'}
+    <div class="row" style="margin-top:12px"><button class="sp" data-act="addfuel">+ Заправка</button></div></div>`;
+}
+const monthLine = d => `${mName(d.m,true)}: топливо ${rub(d.fuel)}, ТО и ремонт ${rub(d.serv)} — всего ${rub(d.fuel + d.serv)}`;
+
+/* ---------- документы ---------- */
+const DOC_KINDS = ['ОСАГО','КАСКО','Диагностическая карта','Водительское удостоверение','Аптечка','Огнетушитель','Другое'];
+const docName = d => d.kind === 'Другое' ? (d.name || 'Документ') : d.kind;
+function docStatus(d){
+  const left = Math.round((pd(d.until) - pd(today())) / 864e5);
+  return left < 0 ? {lvl:'bad', text:'истёк '+(-left)+' дн. назад'} : left === 0 ? {lvl:'bad', text:'истекает сегодня'} : left <= 30 ? {lvl:'warn', text:'осталось '+left+' дн.'} : {lvl:'ok', text:'осталось '+left+' дн.'};
+}
+const carDocs = c => D.docs.filter(d => !d.carId || d.carId === c.id).sort((a,b) => a.until.localeCompare(b.until));
+function vDocs(c){
+  const list = carDocs(c);
+  return `<div class="card">${list.length ? list.map(d => { const s = docStatus(d); return `<div class="item"><div class="row"><b class="sp">${esc(docName(d))}</b><span class="tag t-${s.lvl}">${s.lvl==='ok'?'Действует':s.lvl==='warn'?'Скоро':'Продлить'}</span></div>
+    <div class="sub">до ${fd(d.until)} · ${esc(s.text)}${d.note?' · '+esc(d.note):''}${!d.carId?' · для всех машин':''}</div>
+    <div class="row" style="margin-top:6px"><button class="link" data-cal="d:${esc(d.id)}">Напомнить в календаре</button><span class="sp"></span><button class="small ghost" data-renew="${esc(d.id)}">Продлил</button><button class="small ghost" data-deldoc="${esc(d.id)}" aria-label="Удалить">✕</button></div></div>`; }).join('')
+    : '<div class="empty">Добавьте ОСАГО, диагностическую карту, права — приложение покажет, когда истекает срок.</div>'}
+  <div class="row" style="margin-top:12px"><button class="sp" data-act="adddoc">+ Документ</button></div></div>`;
+}
+
+/* ---------- календарь: напоминания без сервера ---------- */
+const icsEsc = t => String(t || '').replace(/[\\;,]/g, m => '\\'+m).replace(/\n/g, '\\n');
+const nextDay = s => { const d = pd(s); d.setDate(d.getDate()+1); return ymd(d); };
+function calItem(key){
+  const c = car(), [t, id] = key.split(':');
+  if (t === 'p') { const p = D.plans.find(x => x.id === id); if (!p) return null; const s = status(p, c);
+    return {id: key, date: s.due, title: 'ТО: '+p.kind+' — '+c.brand+' '+c.model, desc: (s.text ? s.text+'. ' : '')+(s.due <= today() ? 'Уже пора — запишитесь на СТО.' : 'Дата — прогноз по вашему пробегу.')+' Пробег сейчас: '+km(c.mileage)+'.'}; }
+  const d = D.docs.find(x => x.id === id); if (!d) return null;
+  return {id: key, date: d.until, title: 'Истекает: '+docName(d)+(d.carId ? ' — '+c.brand+' '+c.model : ''), desc: d.note || ''};
+}
+function icsText(items, weekly){
+  const L = ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Moy garazh//RU','CALSCALE:GREGORIAN','METHOD:PUBLISH'], st = today().replace(/-/g,'')+'T000000Z';
+  const alarm = (title, trig) => ['BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+icsEsc(title),'TRIGGER:'+trig,'END:VALARM'];
+  items.forEach(e => L.push('BEGIN:VEVENT','UID:'+e.id.replace(':','-')+'-'+e.date+'@moy-garazh','DTSTAMP:'+st,'DTSTART;VALUE=DATE:'+e.date.replace(/-/g,''),'DTEND;VALUE=DATE:'+nextDay(e.date).replace(/-/g,''),
+    'SUMMARY:'+icsEsc(e.title),'DESCRIPTION:'+icsEsc(e.desc), ...alarm(e.title,'-P2DT14H'), ...alarm(e.title,'PT10H'), 'END:VEVENT'));
+  if (weekly) { const d = nextDay(today()); L.push('BEGIN:VEVENT','UID:km-weekly@moy-garazh','DTSTAMP:'+st,'DTSTART;VALUE=DATE:'+d.replace(/-/g,''),'DTEND;VALUE=DATE:'+nextDay(d).replace(/-/g,''),'RRULE:FREQ=WEEKLY',
+    'SUMMARY:'+icsEsc('Обновить пробег в «Моём гараже»'),'DESCRIPTION:'+icsEsc('Откройте приложение и обновите пробег — так прогноз ТО будет точным.'), ...alarm('Обновить пробег','PT19H'), 'END:VEVENT'); }
+  L.push('END:VCALENDAR'); return L.join('\r\n');
+}
+function downloadFile(text, name, type){
+  try { const url = URL.createObjectURL(new Blob([text], {type})); const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000); toast('Файл сохранён — откройте его, чтобы добавить в календарь'); }
+  catch(e){ toast('Не получилось сохранить файл'); }
+}
+const gcal = e => 'https://calendar.google.com/calendar/render?action=TEMPLATE&text='+encodeURIComponent(e.title)+'&dates='+e.date.replace(/-/g,'')+'/'+nextDay(e.date).replace(/-/g,'')+'&details='+encodeURIComponent(e.desc);
+function calSheet(key){
+  const e = calItem(key); if (!e || !e.date) return toast('Для этого пункта пока нет даты');
+  $('#sheetBody').innerHTML = `<h2 style="margin-top:0">Напоминание в календаре</h2><p><b>${esc(e.title)}</b><br><span class="sub">${fd(e.date)}${key[0]==='p' ? (e.date <= today() ? ' — уже пора' : ' — прогноз по пробегу') : ''}</span></p>
+    <p class="note">Календарь телефона сам напомнит за 3 дня и в сам день утром. Сервер для этого не нужен.</p>
+    <div class="links" style="grid-template-columns:minmax(0,1fr)"><a href="${esc(gcal(e))}" target="_blank" rel="noopener">Google Календарь<small>откроется в браузере, событие добавится в ваш аккаунт</small></a></div>
+    <div class="row" style="margin-top:8px"><button class="sp" data-ics="${esc(key)}">Файл .ics — iPhone, Яндекс, Outlook</button></div>
+    <div class="row" style="margin-top:8px"><button class="ghost sp" data-act="close">Закрыть</button></div>`;
+  $('#sheet').classList.add('on'); if (tg && tg.BackButton) tg.BackButton.show();
+}
+function vService(){
+  const c = car(); const plans = carPlans(c);
+  return `<h1>Обслуживание</h1><p class="sub">${esc(c.brand)} ${esc(c.model)} · сейчас ${km(c.mileage)}</p>
+  <button class="ghost" data-act="setup" style="width:100%;margin-top:12px">Анкета ТО: масло, свечи, фильтры, жидкости</button>
+  <h2>План и напоминания</h2>
+  <div class="card">${plans.length ? plans.map(p=>planHTML(p,c,true)).join('') : '<div class="empty">Добавьте, что и как часто нужно менять — приложение посчитает, когда пора.</div>'}
+  <div class="row" style="margin-top:12px"><button class="sp" data-act="addplan">+ Интервал ТО</button>${plans.length?'':'<button class="ghost" data-act="presets">Типовой набор</button>'}</div></div>
+  <div class="card"><b>Напоминания без сервера</b><p class="sub" style="margin:4px 0 10px">Добавьте все сроки ТО и документов в календарь телефона одним файлом — он сам напомнит заранее. Плюс раз в неделю напомнит обновить пробег.</p><button data-act="icsall" style="width:100%">Всё в календарь (.ics)</button></div>
+  ${vLog(c)}`;
+}
+const WMO = c => c===0?['Ясно','☀']:c<=2?['Малооблачно','⛅']:c===3?['Пасмурно','☁']:c<=48?['Туман','≋']:c<=57?['Морось','☂']:c<=67?['Дождь','☂']:c<=77?['Снег','❄']:c<=82?['Ливень','☂']:c<=86?['Снегопад','❄']:['Гроза','⚡'];
+function tips(w){
+  const t = []; const cur = w.current, d = w.daily;
+  const frost = d.temperature_2m_min.slice(0,2).some(x=>x<=0), wet = d.precipitation_probability_max.slice(0,2).some(x=>x>=50);
+  if (frost && wet) t.push('Возможен гололёд: осадки при минусовой температуре. Увеличьте дистанцию.');
+  if (isDiesel(car()) && Math.min(...d.temperature_2m_min) <= -10) t.push('Дизель и мороз: заправляйтесь зимним или арктическим топливом на проверенных АЗС, проверьте свечи накала и слейте воду из топливного фильтра.');
+  { const c = car(), on = tyreOn(c), m0 = new Date().getMonth(), minT = Math.min(...d.temperature_2m_min);
+    if (on && !isWinter(on.season) && on.season !== 'Всесезонные' && (m0 >= 9 || m0 <= 2) && minT < 3) t.push('На машине стоит летняя резина, а ночью около нуля и ниже — пора переобуваться.');
+    if (on && isWinter(on.season) && m0 >= 3 && m0 <= 8 && d.temperature_2m_min.every(x => x > 5)) t.push('На машине зимняя резина, а ночи стабильно выше +5 °C — можно переобуваться на летнюю.');
+    if (batAge(c) >= 4 && minT <= -10) t.push('Аккумулятору '+yrs(batAge(c))+', а впереди мороз — проверьте заряд, чтобы утром машина завелась.'); }
+  if (Math.min(...d.temperature_2m_min) <= -15) t.push('Сильный мороз: проверьте заряд аккумулятора, заправьте незамерзайку, дайте мотору прогреться.');
+  if (d.precipitation_probability_max.slice(1,3).some(x=>x>=60)) t.push('В ближайшие дни осадки — с мойкой лучше подождать.');
+  else t.push('Сухие дни впереди — хорошее время для мойки.');
+  const m = new Date().getMonth();
+  if ((m>=9||m<=1) && cur.temperature_2m < 7 && m!==11 && m!==0 && m!==1) t.push('Среднесуточная температура около +7 °C и ниже — пора переходить на зимнюю резину.');
+  if (m>=2 && m<=4 && d.temperature_2m_min.every(x=>x>5)) t.push('Ночи стабильно выше +5 °C — можно планировать переобувку на летнюю.');
+  return t;
+}
+function vWeather(){
+  const city = D.profile.city;
+  let body;
+  if (!city) body = '<div class="empty">Укажите город в анкете.</div>';
+  else if (wxErr) body = `<div class="empty">${esc(wxErr)}</div><div class="row"><button class="sp ghost" data-act="wxreload">Повторить</button></div>`;
+  else if (!wx) body = '<div class="empty">Загружаю прогноз…</div>';
+  else {
+    const [txt, ic] = WMO(wx.current.weather_code);
+    body = `<div class="w-now"><div class="t num">${Math.round(wx.current.temperature_2m)}°</div><div><b style="font-size:20px">${ic} ${txt}</b><div class="sub">Ветер ${Math.round(wx.current.wind_speed_10m)} км/ч · ${esc(wx.place)}</div></div></div>
+    <div class="days">${wx.daily.time.map((t,i)=>`<div><div class="sub">${i===0?'Сегодня':pd(t).toLocaleDateString('ru-RU',{weekday:'short'})}</div><div style="font-size:20px">${WMO(wx.daily.weather_code[i])[1]}</div><b class="num">${Math.round(wx.daily.temperature_2m_max[i])}°</b> <span class="sub num">${Math.round(wx.daily.temperature_2m_min[i])}°</span><div class="sub">${wx.daily.precipitation_probability_max[i]}%</div></div>`).join('')}</div>`
+    + `<h2 style="margin-top:18px">Для машины</h2>` + tips(wx).map(x=>`<div class="tip">${esc(x)}</div>`).join('');
+  }
+  return `<div class="row"><h1 class="sp">Погода</h1><button class="small ghost" data-act="profile">Сменить город</button></div><p class="sub">${esc(city||'Город не указан')}</p><div class="card">${body}</div>`;
+}
+async function loadWeather(){
+  wx = null; wxErr = '';
+  try {
+    const g = await (await fetch('https://geocoding-api.open-meteo.com/v1/search?count=1&language=ru&name='+encodeURIComponent(D.profile.city))).json();
+    if (!g.results || !g.results.length) { wxErr = 'Город «'+D.profile.city+'» не найден. Проверьте написание в анкете.'; return render(); }
+    const p = g.results[0];
+    const w = await (await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${p.latitude}&longitude=${p.longitude}&current=temperature_2m,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=4`)).json();
+    w.place = p.name + (p.admin1 ? ', '+p.admin1 : ''); wx = w;
+  } catch(e) { wxErr = 'Не удалось загрузить погоду. В предпросмотре Claude внешние запросы закрыты — в Telegram и на обычном хостинге прогноз загрузится.'; }
+  if (tab === 'weather') render();
+}
+const normCode = s => String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+const SHOPS = [
+  ['Exist', 'exist.ru', c=>'https://www.exist.ru/Price/?pcode='+c],
+  ['Emex', 'emex.ru', c=>'https://emex.ru/f?detailNum='+c],
+  ['Авито', 'б/у и новые', c=>'https://www.avito.ru/rossiya/zapchasti_i_aksessuary?q='+c],
+  ['Яндекс', 'поиск по коду', c=>'https://yandex.ru/search/?text='+encodeURIComponent(c+' запчасть')],
+  ['Google', 'аналоги и кроссы', c=>'https://www.google.com/search?q='+encodeURIComponent(c+' аналог')],
+  ['Ozon', 'маркетплейс', c=>'https://www.ozon.ru/search/?text='+c]
+];
+function vParts(){
+  const c = car(); const saved = D.parts.filter(p=>p.carId===c.id);
+  const q = D.lastCode || '';
+  return `${backBtn}<h1>Запчасти</h1><p class="sub">Поиск по оригинальному коду (OEM) для ${esc(c.brand)} ${esc(c.model)}</p>
+  <div class="card"><form id="pf"><label for="code">Оригинальный номер детали</label><input id="code" class="num" autocomplete="off" placeholder="Код с детали или из каталога" value="${esc(q)}"><div class="row" style="margin-top:10px"><button class="sp">Найти</button></div></form>
+  ${q?`<p class="sub" style="margin:12px 0 0">Код: <b class="num">${esc(q)}</b> — где искать:</p><div class="links">${SHOPS.map(s=>`<a href="${esc(s[2](q))}" target="_blank" rel="noopener">${s[0]}<small>${s[1]}</small></a>`).join('')}</div>
+  <div class="row" style="margin-top:10px"><button class="ghost sp" data-act="savepart">☆ Сохранить в список машины</button></div>`:''}</div>
+  <h2>Мои детали</h2><div class="card">${saved.length?saved.map(p=>`<div class="item row"><div class="sp"><b>${esc(p.name||'Деталь')}</b><div class="sub num">${esc(p.code)}</div></div><button class="small" data-find="${esc(p.code)}">Найти</button><button class="small ghost" data-delpart="${esc(p.id)}" aria-label="Удалить">✕</button></div>`).join(''):'<div class="empty">Сохраняйте коды фильтров, колодок и других расходников — в следующий раз искать не придётся.</div>'}</div>`;
+}
+
+/* ---------- шаг 2 анкеты: данные для ТО ---------- */
+const PLUG_T = [['nickel','Никелевые / медные',30],['plat','Платиновые',60],['irid','Иридиевые',80],['unk','Не знаю',30]];
+const COOL_T = [['g11','G11 — зелёный/синий',60,24],['g12','G12 / G12+ — красный',100,60],['g13','G12++ / G13 — фиолетовый',150,84],['unk','Не знаю',60,24]];
+const GLOW_T = [['metal','Металлические',60],['ceram','Керамические / long-life',100],['unk','Не знаю',60]];
+const isDiesel = c => c.engine === 'diesel';
+const setupKeys = c => isDiesel(c) ? ['oil','gear','glow','fuel','brake','cool'] : ['oil','gear','plugs','brake','cool'];
+/* коробки передач: название, интервал по умолчанию (тыс. км), пояснение */
+const GEARS = {
+  mt:   ['Механика', 60, 'Производители часто пишут «залито на весь срок», но «За рулём» по опыту советует менять масло в механике не реже раза в 60 тыс. км: фильтра в ней нет, и продукты износа и пыль остаются в масле. Для коробок АвтоВАЗа — каждые 30 тыс. км.'],
+  at:   ['Автомат', 60, 'Обычно масло в «автомате» меняют раз в 30–60 тыс. км. Новые коробки называют необслуживаемыми, но масло в них тоже стареет. На машинах с большим пробегом лучше чаще — раз в 30–40 тыс. км. Частичную или аппаратную замену выбирает мастер.'],
+  cvt:  ['Вариатор', 40, 'Средний интервал для вариатора — 40–50 тыс. км, в тяжёлых условиях (пробки, жара, прицеп) — 30 тыс. км. Вариатор особенно чувствителен к состоянию жидкости.'],
+  dctw: ['Робот, мокрое сцепление', 40, 'У «мокрых» роботов (DSG-6, DQ500, Getrag DCT) сцепления работают в масле, поэтому его меняют каждые 40–60 тыс. км. Считаем по нижней границе.'],
+  dctd: ['Робот, сухое сцепление', 60, 'У «сухих» роботов (DSG-7 DQ200) масло смазывает механику и мехатронику, а не сцепления — менять его рекомендуют каждые 60 тыс. км.'],
+  unk:  ['Не знаю', 40, 'Пока считаем по самому короткому из обычных интервалов — 40 тыс. км, чтобы не пропустить замену. Ниже — как быстро узнать, какая у вас коробка.']
+};
+/* подсказка: как узнать тип коробки */
+function gearHelp(c, open){
+  const q = encodeURIComponent([c.brand, c.model, c.year].filter(Boolean).join(' ')+' какая коробка передач');
+  return `<details class="help"${open?' open':''}><summary>Как узнать, какая у меня коробка?</summary>
+  <ol>
+    <li><b>Посмотрите на педали.</b> Три педали (есть сцепление) и рычаг со схемой 1-2-3-4-5-R — это <b>механика</b>. Две педали и селектор P-R-N-D — один из «автоматов»: классический автомат, вариатор или робот.</li>
+    <li><b>Прислушайтесь при разгоне</b> (для двух педалей):
+      <ul><li><b>Вариатор</b> — мотор гудит почти на одной ноте, а скорость плавно растёт, ступенек переключений нет. Некоторые новые вариаторы изображают «передачи», тогда поможет шаг 3.</li>
+      <li><b>Классический автомат</b> — переключения мягкие, ощущаются как ступеньки: обороты падают при каждом переключении. В положении D машина сама плавно ползёт вперёд.</li>
+      <li><b>Робот</b> — переключения быстрые, а у «сухих» роботов при трогании и в пробке бывают лёгкие подёргивания.</li></ul></li>
+    <li><b>Проверьте точно.</b> Откройте объявления о продаже такой же машины (марка, модель, год, мотор) на Авто.ру или Дроме — там тип коробки указан всегда. Самый надёжный способ — назвать VIN на СТО или у дилера: по нему видно точную модель коробки, в том числе мокрый или сухой у вас робот.</li>
+  </ol>
+  <div class="links" style="grid-template-columns:minmax(0,1fr)"><a href="https://yandex.ru/search/?text=${q}" target="_blank" rel="noopener">Поискать по марке и модели<small>${esc([c.brand, c.model, c.year].filter(Boolean).join(' '))}</small></a></div></details>`;
+}
+const gearOf = c => GEARS[c.gearbox] ? c.gearbox : 'mt';
+const BLOCK_NAMES = {gear:'Масло в коробке передач', oil:'Моторное масло', plugs:'Свечи зажигания', glow:'Свечи накала', fuel:'Топливный фильтр', brake:'Тормозная жидкость', cool:'Антифриз'};
+const MODES = [['know','Знаю пробег'],['approx','Знаю примерно'],['sto','Не знаю — на СТО']];
+const MODES_COOL = [['know','Знаю пробег'],['approx','Знаю примерно'],['oil','Заменить вместе с маслом'],['custom','Заменить через N тыс. км'],['sto','На СТО: проверить']];
+let S = null;
+const num = v => { const n = parseInt(String(v ?? '').replace(/\D/g,'')); return isNaN(n) ? null : n; };
+function initS(c){
+  const P = k => D.plans.find(p => p.carId === c.id && p.kind === k);
+  const from = (p, extra) => Object.assign({mode: !p ? 'know' : p.sto ? 'sto' : p.withOil ? 'oil' : p.dueKm ? 'custom' : p.approx ? 'approx' : 'know', last: p && p.lastKm != null && !p.withOil && !p.dueKm ? p.lastKm : '', month: p && p.lastDate ? p.lastDate.slice(0,7) : '', custom: p && p.dueKm ? (p.dueKm - c.mileage) / 1000 : ''}, extra);
+  const o = P(OIL), pl = P(PLUG), cl = P(COOL), gl = P(GLOW), gp = P(GEAR);
+  S = {oil: from(o, {every: o ? o.everyKm / 1000 : (isDiesel(c) ? 7.5 : 10)}), plugs: from(pl, {type: (PLUG_T.find(t => pl && t[2]*1000 === pl.everyKm && t[0] !== 'unk') || ['unk'])[0]}), gear: from(gp, {every: gp ? gp.everyKm / 1000 : GEARS[gearOf(c)][1]}), brake: from(P(BRAKE)), glow: from(gl, {type: (GLOW_T.find(t => gl && t[2]*1000 === gl.everyKm && t[0] !== 'unk') || ['unk'])[0]}), fuel: from(P(FUEL)), cool: from(cl, {type: (COOL_T.find(t => cl && t[2]*1000 === cl.everyKm && t[0] !== 'unk') || ['unk'])[0]})};
+}
+function planFromS(k, c){
+  const s = S[k], p = {carId: c.id, lastKm: num(s.last), lastDate: s.month ? s.month+'-01' : null, approx: s.mode === 'approx', sto: s.mode === 'sto', setKm: c.mileage};
+  if (k === 'oil') Object.assign(p, {kind: OIL, everyKm: Math.round(parseFloat(String(s.every).replace(',','.')) * 1000) || 0, everyMonths: 12});
+  if (k === 'plugs') Object.assign(p, {kind: PLUG, everyKm: PLUG_T.find(t => t[0] === s.type)[2] * 1000, everyMonths: 0});
+  if (k === 'gear') Object.assign(p, {kind: GEAR, everyKm: Math.round(parseFloat(String(s.every).replace(',','.')) * 1000) || 0, everyMonths: 0});
+  if (k === 'glow') Object.assign(p, {kind: GLOW, everyKm: GLOW_T.find(t => t[0] === s.type)[2] * 1000, everyMonths: 0});
+  if (k === 'fuel') Object.assign(p, {kind: FUEL, everyKm: 15000, everyMonths: 24});
+  if (k === 'brake') Object.assign(p, {kind: BRAKE, everyKm: 40000, everyMonths: 24});
+  if (k === 'cool') { const t = COOL_T.find(t => t[0] === s.type); Object.assign(p, {kind: COOL, everyKm: t[2] * 1000, everyMonths: t[3]});
+    if (s.mode === 'oil') { p.withOil = true; p.lastKm = null; p.lastDate = null; }
+    if (s.mode === 'custom') { const n = parseFloat(String(s.custom).replace(',','.')); p.dueKm = n > 0 ? c.mileage + Math.round(n * 1000) : 0; p.lastKm = null; p.lastDate = null; } }
+  if (p.sto) { p.lastKm = null; p.lastDate = null; }
+  return p;
+}
+function calc(k){
+  const c = car(), s = S[k], p = planFromS(k, c);
+  if (k === 'gear' && !p.everyKm) return ['', 'Укажите интервал замены в тысячах км'];
+  if (k === 'oil' && !p.everyKm) return ['', 'Укажите, раз в сколько тысяч км меняете масло'];
+  if (s.mode === 'know' || s.mode === 'approx') {
+    if (p.lastKm == null) return ['', 'Введите пробег последней замены — посчитаю, сколько осталось'];
+    if (p.lastKm > c.mileage) return ['bad', 'Это больше текущего пробега ('+km(c.mileage)+') — проверьте цифры'];
+  }
+  if (s.mode === 'custom' && !p.dueKm) return ['', 'Укажите, через сколько тысяч км хотите заменить'];
+  const st = status(p, c, [planFromS('oil', c)]);
+  if (p.sto) return ['bad', st.text];
+  if (p.withOil && st.nk == null) return ['warn', 'Сначала заполните данные по маслу — тогда посчитаю пробег замены'];
+  return [st.lvl, `<b>Следующая замена на ${p.approx?'≈ ':''}${km(st.nk)}</b><br>${esc(st.text)}`];
+}
+function updateCalc(){ setupKeys(car()).forEach(k => { const el = $('#calc-'+k); if (el) { const [l, h] = calc(k); el.className = 'calc '+l; el.innerHTML = h; } }); }
+const seg = (k, f, opts) => `<div class="seg" role="radiogroup">${opts.map(([v,l]) => `<label class="opt"><input type="radio" name="${k}-${f}" data-s="${k}.${f}" value="${v}"${S[k][f]===v?' checked':''}><span>${l}</span></label>`).join('')}</div>`;
+function lastIn(k){
+  const s = S[k], c = car(); if (!['know','approx'].includes(s.mode)) return '';
+  return `<div class="g2"><div><label for="s-${k}-last">${s.mode==='approx'?'Примерный пробег':'Пробег'} при замене, км</label><input id="s-${k}-last" class="num" inputmode="numeric" data-s="${k}.last" value="${esc(s.last)}" placeholder="${Math.max(0, c.mileage - 5000)}"></div>
+  <div><label for="s-${k}-month">Месяц замены (если помните)</label><input id="s-${k}-month" type="month" data-s="${k}.month" value="${esc(s.month)}"></div></div>`;
+}
+function block(k, title, inner, sto){
+  return `<div class="card"><h2 style="margin-top:0">${title}</h2>${inner}${S[k].mode==='sto' ? `<div class="tip">${sto}</div>` : ''}<div class="calc" id="calc-${k}"></div></div>`;
+}
+function vSetup(){
+  const c = car(), s = S;
+  const dz = isDiesel(c);
+  const engine = `<div class="card"><h2 style="margin-top:0">Двигатель</h2><div class="seg" role="radiogroup">${[['petrol','Бензин'],['diesel','Дизель']].map(([v,l])=>`<label class="opt"><input type="radio" name="engine" value="${v}"${(c.engine||'petrol')===v?' checked':''}><span>${l}</span></label>`).join('')}</div>
+    <p class="note">${dz ? 'У дизеля нет свечей зажигания — вместо них свечи накала. Зато важнее топливный фильтр и масло: дизель сильнее загрязняет масло сажей.' : 'Для дизельного мотора набор работ другой — переключите, если у вас дизель.'}</p></div>`;
+  const oil = block('oil', 'Моторное масло', `<label for="s-oil-every">Меняю каждые, тыс. км</label>
+    <div class="row"><input id="s-oil-every" class="num" inputmode="decimal" data-s="oil.every" value="${esc(s.oil.every)}" style="width:110px"><div class="chips" style="margin:0">${[7.5,8,10,15].map(v=>`<button type="button" data-every="${v}"${+s.oil.every===v?' style="border-color:var(--acc)"':''}>${String(v).replace('.',',')}</button>`).join('')}</div></div>
+    ${dz ? '<p class="note">Для дизелей по нашему топливу часто берут 7,5–10 тыс. км, а производители для тяжёлых условий дают и меньше. Сверьтесь с сервисной книжкой.</p>' : ''}
+    <label>На каком пробеге залито масло</label>${seg('oil','mode',MODES)}${lastIn('oil')}`,
+    'Не страшно. Замените масло на ближайшем СТО и отметьте замену в приложении (кнопка «Сделано» на вкладке ТО) — отсчёт пойдёт с этого пробега.');
+  const plugs = block('plugs', 'Свечи зажигания', `<label>Какие стоят свечи</label>${seg('plugs','type',PLUG_T.map(t=>[t[0], t[1]+' · '+t[2]+' тыс.']))}
+    <p class="note">Ресурс: никелевые и медные — 30–50 тыс. км, платиновые и иридиевые — 80–100 тыс. км. Если тип неизвестен, считаем по нижней границе — 30 тыс. км. Точный интервал смотрите в сервисной книжке.</p>
+    <label>С какого пробега стоят</label>${seg('plugs','mode',MODES)}${lastIn('plugs')}`,
+    'Если неизвестно, когда меняли свечи, — на СТО их выкрутят и по нагару и зазору скажут, пора ли менять. После замены отметьте её в приложении.');
+  const glow = dz ? block('glow', 'Свечи накала', `<label>Какие стоят свечи накала</label>${seg('glow','type',GLOW_T.map(t=>[t[0], t[1]+' · '+t[2]+' тыс.']))}
+    <p class="note">Свечи накала прогревают камеру сгорания для холодного пуска. Ресурс металлических — около 60 тыс. км, качественных — до 80–100 тыс. км и больше. Часто их меняют по факту: мотор плохо заводится на морозе, троит после пуска или горит ошибка. Если тип неизвестен, считаем 60 тыс. км.</p>
+    <label>С какого пробега стоят</label>${seg('glow','mode',MODES)}${lastIn('glow')}`,
+    'Если не знаете, когда меняли, — перед зимой попросите на СТО проверить свечи накала мультиметром. Выкручивают их осторожно: старые свечи легко ломаются в головке.') : '';
+  const fuel = dz ? block('fuel', 'Топливный фильтр', `<p class="note" style="margin-top:0">Для дизеля это одна из главных позиций: из‑за нестабильного топлива, конденсата и пыли в наших условиях советуют менять фильтр каждые 15–20 тыс. км и не реже раза в 2 года. После 150–200 тыс. км интервал лучше сократить ещё на четверть. Считаем по строгой границе: <b>15 тыс. км или 24 месяца</b>. Перед зимой сливайте отстой воды из фильтра.</p>
+    <label>На каком пробеге меняли</label>${seg('fuel','mode',MODES)}${lastIn('fuel')}`,
+    'Если неизвестно, когда меняли фильтр, — замените его на СТО, особенно перед морозами: забитый или с водой фильтр — частая причина, почему дизель не заводится зимой.') : '';
+  const g = gearOf(c), G = GEARS[g];
+  const gear = block('gear', 'Масло в коробке передач', `<label>Какая коробка</label><div class="seg" role="radiogroup">${Object.entries(GEARS).map(([v,x]) => `<label class="opt"><input type="radio" name="gearbox" value="${v}"${g===v?' checked':''}><span>${x[0]}</span></label>`).join('')}</div>
+    <p class="note">${G[2]}</p>${gearHelp(c, g === 'unk')}
+    <label for="s-gear-every">Меняю каждые, тыс. км</label>
+    <div class="row"><input id="s-gear-every" class="num" inputmode="decimal" data-s="gear.every" value="${esc(s.gear.every)}" style="width:110px"><div class="chips" style="margin:0">${[30,40,60,80].map(v=>`<button type="button" data-gevery="${v}"${+s.gear.every===v?' style="border-color:var(--acc)"':''}>${v}</button>`).join('')}</div></div>
+    <label>На каком пробеге меняли</label>${seg('gear','mode',MODES)}${lastIn('gear')}`,
+    'Если не знаете, когда меняли масло в коробке, — особенно после покупки подержанной машины, — на СТО проверят его уровень и состояние и при необходимости заменят. Отметьте замену в приложении, и отсчёт пойдёт заново.');
+  const brake = block('brake', 'Тормозная жидкость', `<p class="note" style="margin-top:0">Регламент для DOT 3 и DOT 4: раз в 2 года или 40–60 тыс. км — что наступит раньше. Жидкость набирает влагу из воздуха и хуже держит нагрев, поэтому срок важнее пробега. Считаем по строгой границе: <b>40 тыс. км или 24 месяца</b>.</p>
+    <label>На каком пробеге меняли</label>${seg('brake','mode',MODES)}${lastIn('brake')}`,
+    'Если не знаете, когда меняли тормозную жидкость, — лучше заменить её на СТО сейчас: это недорого, а от неё зависят тормоза. Там же могут проверить тестером, сколько в ней воды.');
+  const t = COOL_T.find(t => t[0] === s.cool.type);
+  const cool = block('cool', 'Антифриз', `<label>Какой залит (по цвету или этикетке)</label>${seg('cool','type',COOL_T.map(t=>[t[0], t[1]]))}
+    <p class="note">${s.cool.type==='unk' ? 'Если тип неизвестен, считаем как для G11 — самого «короткого»: ' : 'Регламент: '}раз в ${t[3]/12} ${t[3]/12<5?'года':'лет'} или ${t[2]} тыс. км.</p>
+    <label>На каком пробеге залит</label>${seg('cool','mode',MODES_COOL)}${lastIn('cool')}
+    ${s.cool.mode==='custom' ? `<label for="s-cool-custom">Заменить через, тыс. км</label><input id="s-cool-custom" class="num" inputmode="decimal" data-s="cool.custom" value="${esc(s.cool.custom)}" placeholder="например, 5">` : ''}
+    ${s.cool.mode==='oil' ? '<p class="note">Удобно: сделаете за один визит. Как только подойдёт следующая замена масла, приложение напомнит заменить и антифриз.</p>' : ''}`,
+    'Если не знаете, когда менялся антифриз, — на СТО проверят его тестером (температуру замерзания) и посмотрят цвет и осадок. Скажут, можно ли ездить или пора менять.');
+  return `<div class="step">Шаг 2 из 2</div><h1>Данные для ТО</h1><p class="sub">${esc(c.brand)} ${esc(c.model)} · сейчас ${km(c.mileage)}. Укажите, когда что меняли, — посчитаю, сколько осталось до замены. Не помните — выберите «Знаю примерно» или «на СТО».</p>
+  ${engine}${oil}${gear}${dz ? glow + fuel : plugs}${brake}${cool}
+  <div class="row"><button class="sp" data-act="savesetup">Сохранить и посчитать</button></div>
+  <div class="row" style="margin-top:8px"><button class="ghost sp" data-act="skipsetup">Заполню позже</button></div>`;
+}
+
+/* ---------- анкета ---------- */
+function vOnboard(){
+  return `<div class="step">Шаг 1 из 2</div><h1>Мой гараж</h1><p class="sub">Заполните анкету — и приложение будет следить за ТО и погодой для вашей машины. Данные хранятся только на вашем телефоне.</p>
+  <form class="card" id="of" style="margin-top:14px">${profileFields({}, {})}<button style="width:100%;margin-top:16px">Начать</button></form>
+  <div class="row"><button class="ghost sp" data-act="demo">Посмотреть на примере</button></div>`;
+}
+function profileFields(p, c, carOnly){
+  return `${carOnly?'':`<label for="f-name">Как к вам обращаться</label><input id="f-name" value="${esc(p.name||'')}" placeholder="Имя">
+  <label for="f-city">Город (для погоды)</label><input id="f-city" required value="${esc(p.city||'')}" placeholder="Например, Нижний Новгород">`}
+  ${p===null?'':''}<div class="g2"><div><label for="f-brand">Марка</label><input id="f-brand" required value="${esc(c.brand||'')}" placeholder="BMW"></div><div><label for="f-model">Модель</label><input id="f-model" required value="${esc(c.model||'')}" placeholder="320i E90"></div>
+  <div><label for="f-year">Год</label><input id="f-year" inputmode="numeric" value="${esc(c.year||'')}" placeholder="2008"></div><div><label for="f-km">Пробег, км</label><input id="f-km" inputmode="numeric" required value="${esc(c.mileage??'')}" placeholder="185000"></div></div>
+  <label for="f-kmm">Сколько км в месяц примерно проезжаете</label><input id="f-kmm" class="num" inputmode="numeric" value="${esc(c.kmMonth||'')}" placeholder="1500">
+  <p class="note">Нужно, чтобы прогнозировать даты ТО и ставить напоминания в календарь.</p>
+  <label for="f-gear">Коробка передач</label><select id="f-gear">${Object.entries(GEARS).map(([v,x]) => `<option value="${v}"${(c.gearbox||'mt')===v?' selected':''}>${x[0]}</option>`).join('')}</select>
+  <label for="f-engine">Двигатель</label><select id="f-engine"><option value="petrol"${c.engine!=='diesel'?' selected':''}>Бензин</option><option value="diesel"${c.engine==='diesel'?' selected':''}>Дизель</option></select>
+  <label for="f-vin">VIN (необязательно)</label><input id="f-vin" class="num" value="${esc(c.vin||'')}" maxlength="17">
+  <label for="f-photo">Фото машины</label><div class="row"><img id="f-prev" class="prev" alt="" ${c.photo?`src="${esc(c.photo)}"`:'hidden'}><input type="file" id="f-photo" accept="image/*" class="sp"></div>`;
+}
+const val = id => ($('#'+id)?.value || '').trim();
+/* фото: уменьшаем до 900 px и сжимаем в JPEG, чтобы влезало в хранилище Telegram */
+let pendingPhoto = null;
+function shrink(file){
+  return new Promise((ok, no) => {
+    const url = URL.createObjectURL(file), im = new Image();
+    im.onload = () => { const k = Math.min(1, 900 / Math.max(im.width, im.height)); const cv = document.createElement('canvas'); cv.width = Math.round(im.width*k); cv.height = Math.round(im.height*k);
+      cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height); URL.revokeObjectURL(url); ok(cv.toDataURL('image/jpeg', .72)); };
+    im.onerror = () => { URL.revokeObjectURL(url); no(); };
+    im.src = url;
+  });
+}
+document.addEventListener('change', async e => {
+  const el = e.target; if (el.type !== 'file' || !el.files || !el.files[0]) return;
+  if (!/^image\//.test(el.files[0].type)) return toast('Нужна картинка, например JPG или PNG');
+  try {
+    const data = await shrink(el.files[0]);
+    if (el.id === 'hero-file') { car().photo = data; save(); haptic(); render(); toast('Фото обновлено'); }
+    if (el.id === 'f-photo') { pendingPhoto = data; const p = $('#f-prev'); p.src = data; p.hidden = false; }
+    if (el.id === 'f-logphoto') { pendingLogPhoto = data; const p = $('#f-logprev'); p.src = data; p.hidden = false; }
+    if (el.id === 'log-file' && logPhotoFor) { const l = D.log.find(x => x.id === logPhotoFor); if (l) { l.photo = data; save(); render(); toast('Фото добавлено'); } logPhotoFor = null; }
+    if (el.id === 'park-file') { const p = parkOf(car()); if (p) { p.photo = data; save(); render(); } }
+  } catch(err) { toast('Не получилось открыть фото — попробуйте другое'); }
+});
+const readCar = base => { if (pendingPhoto) { base.photo = pendingPhoto; pendingPhoto = null; } Object.assign(base, {brand:val('f-brand'), model:val('f-model'), year:val('f-year'), vin:val('f-vin').toUpperCase(), engine:val('f-engine')||'petrol', gearbox:val('f-gear')||'mt', kmMonth: num(val('f-kmm')) || 1500}); setKm(base, parseInt(val('f-km').replace(/\D/g,''))||0); return base; };
+
+/* ---------- шторка с формами ---------- */
+function sheet(html, onSubmit){
+  pendingPhoto = null; pendingLogPhoto = null;
+  $('#sheetBody').innerHTML = `<form id="sf">${html}<div class="row" style="margin-top:16px"><button type="button" class="ghost" data-act="close">Отмена</button><button class="sp">Сохранить</button></div></form>`;
+  $('#sheet').classList.add('on');
+  const f = $('#sf'); f.onsubmit = e => { e.preventDefault(); if (onSubmit() !== false) { closeSheet(); save(); haptic(); render(); } };
+  const first = f.querySelector('input,select'); if (first) first.focus();
+  if (tg && tg.BackButton) { tg.BackButton.show(); }
+}
+function closeSheet(){ $('#sheet').classList.remove('on'); if (tg && tg.BackButton && !SUB.includes(tab)) tg.BackButton.hide(); }
+const kindSelect = (id, v) => `<select id="${id}">${KINDS.map(k=>`<option${k===v?' selected':''}>${k}</option>`).join('')}</select>`;
+
+const acts = {
+  close: closeSheet,
+  demo(){
+    const id = uid(), t = today(), y = pd(t);
+    const ago = m => { const d = new Date(y); d.setMonth(d.getMonth()-m); return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); };
+    D = {profile:{name:'Катя', city:'Нижний Новгород'}, cars:[{id, brand:'BMW', model:'320i E90', year:'2008', gearbox:'at', mileage:186400, mileageTs:Date.now(), tyres:[{id:uid(),season:'Зимние шипованные',brand:'Nordman 7',size:'225/45 R17',year:2021,where:'',onCar:true},{id:uid(),season:'Летние',brand:'',size:'225/45 R17',year:2018,where:'Гараж',onCar:false}], battery:{date:'2020-11',brand:'',info:'70 А·ч, 760 А'}, kmMonth:1500, kmLog:[{d:ago(2), km:182900},{d:t, km:186400}], vin:''}], active:id,
+      plans:[{id:uid(),carId:id,kind:OIL,everyKm:8000,everyMonths:12,lastKm:180000,lastDate:ago(7)},{id:uid(),carId:id,kind:PLUG,everyKm:30000,everyMonths:0,lastKm:160000,lastDate:null,approx:true},{id:uid(),carId:id,kind:BRAKE,everyKm:40000,everyMonths:24,lastKm:null,lastDate:null,sto:true},{id:uid(),carId:id,kind:COOL,everyKm:60000,everyMonths:24,lastKm:null,lastDate:null,withOil:true,setKm:186400},{id:uid(),carId:id,kind:GEAR,everyKm:60000,everyMonths:0,lastKm:140000,lastDate:null,approx:true},{id:uid(),carId:id,kind:'Воздушный фильтр',everyKm:30000,everyMonths:24,lastKm:171000,lastDate:ago(14)}],
+      log:[{id:uid(),carId:id,date:ago(9),km:177900,kind:'Замена масла и масляного фильтра',cost:6500,note:'5W-30, 6,5 л'},{id:uid(),carId:id,date:ago(14),km:171000,kind:'Воздушный фильтр',cost:1800,note:''},{id:uid(),carId:id,date:ago(1),km:184600,kind:'Тормозные колодки',cost:5400,note:'передние'},{id:uid(),carId:id,date:ago(3),km:181800,kind:'Шиномонтаж',cost:2400,note:'поставили зимние'}],
+      fuel:(() => { const f = []; let k = 182900; [70,58,46,33,21,9,1].forEach((dd,i) => { const d = pd(t); d.setDate(d.getDate()-dd); const l = [46,41.5,44,39,47.2,43,45][i]; k += i ? Math.round(l / 0.094) : 0; f.push({id:uid(),carId:id,date:ymd(d),km:Math.min(k,186400),liters:l,sum:Math.round(l*[61.2,61.5,61.9,62.3,62.8,63.1,63.4][i]),full:i!==3}); }); return f; })(),
+      parts:[], lastCode:'', docs:[{id:uid(), carId:id, kind:'ОСАГО', name:'', until:(() => { const d = pd(t); d.setDate(d.getDate()+20); return ymd(d); })(), note:'Продлить онлайн'},{id:uid(), carId:null, kind:'Водительское удостоверение', name:'', until:'2031-06-15', note:''}]};
+    save(); start();
+  },
+  profile(){ sheet(`<h2 style="margin-top:0">Анкета</h2><label for="f-name">Имя</label><input id="f-name" value="${esc(D.profile.name)}"><label for="f-city">Город</label><input id="f-city" required value="${esc(D.profile.city)}">
+    <button type="button" class="ghost" data-act="backup" style="width:100%;margin-top:14px">Резервная копия данных</button>`, () => { const changed = val('f-city') !== D.profile.city; D.profile.name = val('f-name'); D.profile.city = val('f-city'); if (changed) loadWeather(); }); },
+  mileage(){ const c = car(); sheet(`<h2 style="margin-top:0">Текущий пробег</h2><label for="m">Сейчас на одометре, км</label><input id="m" class="num" inputmode="numeric" required value="${c.mileage}">`, () => { const n = parseInt(val('m').replace(/\D/g,'')); if (!n) return false; if (n < c.mileage) { toast('Пробег меньше прежнего — сохранил, проверьте'); } setKm(c, n); }); },
+  editcar(){ const c = car(); sheet(`<h2 style="margin-top:0">Машина</h2>${profileFields(null, c, true)}${D.cars.length>1?'<button type="button" class="ghost" data-act="delcar" style="margin-top:12px;color:var(--bad)">Удалить машину</button>':''}`, () => { readCar(c); }); },
+  delcar(){ const c = car(); D.cars = D.cars.filter(x=>x.id!==c.id); ['plans','log','parts'].forEach(k=>D[k]=D[k].filter(x=>x.carId!==c.id)); D.active = D.cars[0].id; closeSheet(); save(); render(); },
+  addcar(){ sheet(`<h2 style="margin-top:0">Новая машина</h2>${profileFields(null, {}, true)}`, () => { const c = readCar({id:uid()}); D.cars.push(c); D.active = c.id; S = null; tab = 'setup'; }); },
+  setup(){ S = null; tab = 'setup'; render(); window.scrollTo(0,0); },
+  skipsetup(){ tab = 'garage'; render(); window.scrollTo(0,0); },
+  savesetup(){
+    const c = car(); const bad = setupKeys(c).find(k => { const [l, h] = calc(k); return l === '' || (l === 'bad' && !S[k].sto && S[k].mode !== 'sto' && /больше текущего/.test(h)); });
+    if (bad) { toast('Проверьте блок «'+BLOCK_NAMES[bad]+'»'); $('#calc-'+bad).scrollIntoView({block:'center', behavior:'smooth'}); return; }
+    const kinds = [OIL, GEAR, PLUG, GLOW, FUEL, BRAKE, COOL];
+    D.plans = D.plans.filter(p => !(p.carId === c.id && kinds.includes(p.kind)));
+    setupKeys(c).forEach(k => { const p = planFromS(k, c); if (!p.approx) delete p.approx; if (!p.sto) delete p.sto; D.plans.push(Object.assign(p, {id: uid()})); });
+    save(); haptic(); toast('Готово — посчитал, сколько осталось'); tab = 'service'; render(); window.scrollTo(0,0);
+  },
+  addplan(){ const c = car(); sheet(`<h2 style="margin-top:0">Интервал ТО</h2><label for="k">Работа</label>${kindSelect('k')}
+    <div class="g2"><div><label for="ek">Каждые, км</label><input id="ek" inputmode="numeric" value="10000"></div><div><label for="em">или каждые, мес.</label><input id="em" inputmode="numeric" value="12"></div>
+    <div><label for="lk">Последний раз, км</label><input id="lk" inputmode="numeric" value="${c.mileage}"></div><div><label for="ld">Дата</label><input id="ld" type="date" value="${today()}"></div></div>`,
+    () => { const ek = +val('ek')||0, em = +val('em')||0; if (!ek && !em) { toast('Укажите интервал в км или месяцах'); return false; } D.plans.push({id:uid(), carId:c.id, kind:val('k'), everyKm:ek, everyMonths:em, lastKm:+val('lk')||0, lastDate:val('ld')||today()}); }); },
+  presets(){ const c = car(); PRESETS.forEach(([kind,ek,em]) => D.plans.push({id:uid(),carId:c.id,kind,everyKm:ek,everyMonths:em,lastKm:c.mileage,lastDate:today()})); save(); toast('Добавлен типовой набор — поправьте даты последних замен'); render(); },
+  addlog(){ const c = car(); sheet(`<h2 style="margin-top:0">Запись в журнал</h2><label for="k">Работа</label>${kindSelect('k')}
+    <div class="g2"><div><label for="ld">Дата</label><input id="ld" type="date" value="${today()}"></div><div><label for="lk">Пробег, км</label><input id="lk" inputmode="numeric" value="${c.mileage}"></div></div>
+    <label for="lc">Стоимость, ₽</label><input id="lc" inputmode="numeric" placeholder="0"><label for="ln">Заметка</label><input id="ln" placeholder="Масло, бренд, сервис…">
+    <label for="f-logphoto">Фото чека или заказ-наряда</label><div class="row"><img id="f-logprev" class="prev" alt="" hidden><input type="file" id="f-logphoto" accept="image/*" class="sp"></div>`,
+    () => { const e = {id:uid(), carId:c.id, kind:val('k'), date:val('ld')||today(), km:+val('lk')||c.mileage, cost:+val('lc').replace(/\D/g,'')||0, note:val('ln')}; if (pendingLogPhoto) { e.photo = pendingLogPhoto; pendingLogPhoto = null; } D.log.push(e);
+      const p = D.plans.find(p=>p.carId===c.id && p.kind===e.kind); if (p && (!p.lastDate || p.sto || p.withOil || p.dueKm || e.date >= p.lastDate)) { clearFlags(p); p.lastDate = e.date; p.lastKm = e.km; }
+      if (e.km > c.mileage) setKm(c, e.km); }); },
+  savepart(){ const c = car(); sheet(`<h2 style="margin-top:0">Сохранить деталь</h2><p class="sub num">${esc(D.lastCode)}</p><label for="pn">Что это</label><input id="pn" required placeholder="Масляный фильтр">`, () => { D.parts.push({id:uid(), carId:c.id, code:D.lastCode, name:val('pn')}); }); },
+  icsall(){ const c = car(); const items = [...carPlans(c).map(p => calItem('p:'+p.id)), ...carDocs(c).map(d => calItem('d:'+d.id))].filter(e => e && e.date);
+    downloadFile(icsText(items, true), 'moy-garazh.ics', 'text/calendar;charset=utf-8'); },
+  adddoc(){ sheet(`<h2 style="margin-top:0">Документ</h2><label for="dk">Что это</label><select id="dk">${DOC_KINDS.map(k=>`<option>${k}</option>`).join('')}</select>
+    <label for="dn">Название (если «Другое»)</label><input id="dn" placeholder="Например, пропуск на парковку">
+    <label for="du">Действует до</label><input id="du" type="date" required>
+    <p class="note">Для аптечки — самый ранний срок годности на упаковках внутри. Для огнетушителя — дата следующей проверки или перезарядки на этикетке или в паспорте.</p>
+    <label for="dnote">Заметка</label><input id="dnote" placeholder="Страховая, телефон для продления">
+    <label class="row" style="color:var(--ink);font-size:15px;margin-top:12px"><input type="checkbox" id="dall" style="width:22px;height:22px"> Относится ко всем машинам (например, права)</label>`,
+    () => { if (!val('du')) return false; const k = val('dk'); D.docs.push({id: uid(), carId: ($('#dall').checked || k === 'Водительское удостоверение') ? null : car().id, kind: k, name: val('dn'), until: val('du'), note: val('dnote')}); }); },
+  backup(){ closeSheet(); $('#sheetBody').innerHTML = `<h2 style="margin-top:0">Резервная копия</h2>
+    <p class="note" style="margin-top:0">Данные хранятся только на этом телефоне — на серверы они не отправляются. Чтобы не потерять их при смене телефона или очистке Telegram, сохраните копию: файлом или скопируйте текст и отправьте себе в «Избранное».</p>
+    <div class="row" style="margin-top:12px"><button class="sp" data-act="bkfile">Сохранить файлом</button><button class="ghost sp" data-act="bkcopy">Скопировать</button></div>
+    <h2>Восстановить</h2><form id="rf"><label for="bk">Вставьте текст копии</label><textarea id="bk" rows="4" class="num" style="font-size:13px"></textarea>
+    <div class="row" style="margin-top:10px"><button class="sp">Восстановить</button><button type="button" class="ghost" data-act="close">Закрыть</button></div></form>`;
+    $('#sheet').classList.add('on'); if (tg && tg.BackButton) tg.BackButton.show(); },
+  bkfile(){ downloadFile(JSON.stringify(D), 'moy-garazh-kopiya.json', 'application/json'); },
+  async bkcopy(){ try { await navigator.clipboard.writeText(JSON.stringify(D)); toast('Скопировано — вставьте себе в «Избранное»'); } catch(e){ toast('Не получилось скопировать — сохраните файлом'); } },
+  addtyre(){ tyreSheet(null); },
+  battery(){ const b = car().battery || {}; sheet(`<h2 style="margin-top:0">Аккумулятор</h2><label for="bd">Когда установлен</label><input id="bd" type="month" required value="${esc(b.date||'')}">
+    <div class="g2"><div><label for="bb">Марка</label><input id="bb" value="${esc(b.brand||'')}" placeholder="Varta"></div><div><label for="bi">Ёмкость и ток</label><input id="bi" value="${esc(b.info||'')}" placeholder="70 А·ч, 760 А"></div></div>
+    <p class="note">Ёмкость и пусковой ток написаны на наклейке аккумулятора — пригодятся при покупке нового.</p>`, () => { if (!val('bd')) return false; car().battery = {date: val('bd'), brand: val('bb'), info: val('bi')}; }); },
+  passport(){ const p = car().passport || {}; sheet(`<h2 style="margin-top:0">Паспорт машины</h2><p class="note" style="margin-top:0">Заполните то, что знаете. Подсказку смотрите в руководстве по эксплуатации или на крышках, наклейках и табличках под капотом.</p>
+    ${PASS.map(([k,l,ph]) => `<label for="pp-${k}">${l}</label><input id="pp-${k}" value="${esc(p[k]||'')}"${ph?` placeholder="${esc(ph)}"`:''}>`).join('')}`,
+    () => { const c = car(); c.passport = {}; PASS.forEach(([k]) => { const v = val('pp-'+k); if (v) c.passport[k] = v; }); }); },
+  async passcopy(){ const c = car(), p = c.passport || {}; const t = c.brand+' '+c.model+(c.year?' ('+c.year+')':'')+(c.vin?'\nVIN '+c.vin:'')+'\n'+PASS.filter(([k])=>p[k]).map(([k,l])=>l+': '+p[k]).join('\n');
+    try { await navigator.clipboard.writeText(t); toast('Скопировано — можно отправить продавцу'); } catch(e){ toast('Не получилось скопировать'); } },
+  addfuel(){ const c = car(); sheet(`<h2 style="margin-top:0">Заправка</h2>
+    <div class="g2"><div><label for="fd">Дата</label><input id="fd" type="date" value="${today()}"></div><div><label for="fk">Пробег, км</label><input id="fk" class="num" inputmode="numeric" value="${c.mileage}"></div>
+    <div><label for="fl">Литров</label><input id="fl" class="num" inputmode="decimal" required placeholder="45"></div><div><label for="fs">Сумма, ₽</label><input id="fs" class="num" inputmode="numeric" required placeholder="2800"></div></div>
+    <p class="sub" id="fprice" style="margin:8px 0 0">&nbsp;</p>
+    <label class="row" style="color:var(--ink);font-size:15px;margin-top:12px"><input type="checkbox" id="ff" style="width:22px;height:22px" checked> Залил полный бак</label>
+    <p class="note">Для точного расхода заправляйтесь до полного бака хотя бы иногда: приложение считает от полного до полного.</p>`,
+    () => { const l = parseFloat(val('fl').replace(',','.')), s = num(val('fs')), k = num(val('fk')) || c.mileage;
+      if (!(l > 0) || !s) { toast('Укажите литры и сумму'); return false; }
+      D.fuel.push({id: uid(), carId: c.id, date: val('fd') || today(), km: k, liters: Math.round(l*100)/100, sum: s, full: $('#ff').checked});
+      if (k > c.mileage) setKm(c, k); }); },
+  async parkhere(){ toast('Определяю место…'); const loc = await getLocation(); const c = car(), old = parkOf(c) || {};
+    D.parking[c.id] = Object.assign(loc || {}, {at: Date.now(), note: old.note && !loc ? old.note : '', photo: null, payUntil: ''}); save(); haptic(); render();
+    toast(loc ? 'Место сохранено' : 'Не получилось определить место — разрешите доступ к геопозиции. Можно добавить заметку и фото'); },
+  parkclear(){ delete D.parking[car().id]; save(); render(); },
+  newinsp(){ sheet(`<h2 style="margin-top:0">Новый осмотр</h2><label for="in-t">Какая машина</label><input id="in-t" required placeholder="Kia Rio 2017, белая"><label for="in-p">Цена, ₽</label><input id="in-p" class="num" inputmode="numeric" placeholder="950000">`,
+    () => { if (!val('in-t')) return false; const x = {id: uid(), title: val('in-t'), price: num(val('in-p')) || 0, date: today(), st: {}, notes: {}}; (D.inspects = D.inspects || []).push(x); curInsp = x.id; }); },
+  inspback(){ curInsp = null; render(); window.scrollTo(0,0); },
+  delinsp(){ D.inspects = D.inspects.filter(i => i.id !== curInsp); curInsp = null; save(); render(); },
+  async histcopy(){ try { await navigator.clipboard.writeText(historyText(car())); toast('Скопировано — можно отправить покупателю'); } catch(e){ toast('Не получилось скопировать'); } },
+  histfile(){ const c = car(); downloadFile(historyHTML(c), 'istoriya-obsluzhivaniya.html', 'text/html;charset=utf-8'); },
+  wxreload: loadWeather
+};
+
+document.addEventListener('click', e => {
+  const ext = e.target.closest('a[target=_blank]');
+  if (ext && inTg && tg.openLink) { e.preventDefault(); tg.openLink(ext.href); return; }
+  const b = e.target.closest('button,[data-car]'); if (!b) return;
+  const d = b.dataset;
+  if (d.t) { tab = d.t; render(); window.scrollTo(0,0); return; }
+  if (d.act && acts[d.act]) { e.preventDefault(); acts[d.act](); if (d.act==='wxreload') render(); return; }
+  if (d.car) { D.active = d.car; save(); render(); return; }
+  if (d.done) { const c = car(), p = D.plans.find(x=>x.id===d.done); clearFlags(p); p.lastKm = c.mileage; p.lastDate = today(); D.log.push({id:uid(),carId:c.id,date:today(),km:c.mileage,kind:p.kind,cost:0,note:''}); save(); haptic(); toast('Отмечено и записано в журнал'); render(); }
+  if (d.delplan) { D.plans = D.plans.filter(x=>x.id!==d.delplan); save(); render(); }
+  if (d.dellog) { D.log = D.log.filter(x=>x.id!==d.dellog); save(); render(); }
+  if (d.delpart) { D.parts = D.parts.filter(x=>x.id!==d.delpart); save(); render(); }
+  if (d.find) { D.lastCode = d.find; save(); render(); }
+  if (d.every) { S.oil.every = d.every; render(); }
+  if (d.gevery) { S.gear.every = d.gevery; const y = window.scrollY; render(); window.scrollTo(0, y); }
+  if (d.cal) { calSheet(d.cal); }
+  if (d.photo) { const l = D.log.find(x => x.id === d.photo); $('#sheetBody').innerHTML = `<h2 style="margin-top:0">${esc(l.kind)}</h2><p class="sub">${fd(l.date)} · ${km(l.km)}</p><img src="${esc(l.photo)}" alt="Фото к записи" style="width:100%;border-radius:12px"><div class="row" style="margin-top:12px"><button class="ghost" data-delphoto="${esc(l.id)}" style="color:var(--bad)">Удалить фото</button><button class="sp" data-act="close">Закрыть</button></div>`; $('#sheet').classList.add('on'); if (tg && tg.BackButton) tg.BackButton.show(); }
+  if (d.delphoto) { const l = D.log.find(x => x.id === d.delphoto); delete l.photo; save(); closeSheet(); render(); }
+  if (d.addphoto) { logPhotoFor = d.addphoto; $('#log-file').click(); }
+  if (d.code) { codeQuery = d.code; render(); window.scrollTo(0,0); }
+  if (d.insp) { curInsp = d.insp; render(); window.scrollTo(0,0); }
+  if (d.ist) { const x = D.inspects.find(i => i.id === curInsp), [k, v] = d.ist.split(':'); x.st = x.st || {}; if (x.st[k] === v) delete x.st[k]; else x.st[k] = v; save(); const y = window.scrollY; render(); window.scrollTo(0, y); }
+  if (d.copy) { const v = car()[d.copy]; navigator.clipboard.writeText(v).then(() => toast('Скопировано'), () => toast('Не получилось скопировать')); }
+  if (d.month !== undefined) { const md = monthData(car()); document.querySelectorAll('.col').forEach(x => x.classList.toggle('on', x === b)); $('#mdetail').textContent = monthLine(md[+d.month]); }
+  if (d.delfuel) { D.fuel = D.fuel.filter(x => x.id !== d.delfuel); save(); render(); }
+  if (d.tyreedit) { tyreSheet(car().tyres.find(x => x.id === d.tyreedit)); }
+  if (d.tyredel) { const c = car(); c.tyres = c.tyres.filter(x => x.id !== d.tyredel); save(); render(); }
+  if (d.tyreon) { const c = car(), t = c.tyres.find(x => x.id === d.tyreon), was = tyreOn(c);
+    c.tyres.forEach(x => x.onCar = x === t); if (was && !was.where) was.where = t.where || '';
+    D.log.push({id: uid(), carId: c.id, date: today(), km: c.mileage, kind: 'Шиномонтаж', cost: 0, note: 'Поставили: '+t.season.toLowerCase()+(t.brand?' '+t.brand:'')});
+    save(); haptic(); toast('Готово, записал в журнал — добавьте стоимость, если нужно'); render(); }
+  if (d.ics) { const e = calItem(d.ics); if (e && e.date) downloadFile(icsText([e]), 'napominanie.ics', 'text/calendar;charset=utf-8'); }
+  if (d.deldoc) { D.docs = D.docs.filter(x => x.id !== d.deldoc); save(); render(); }
+  if (d.renew) { const doc = D.docs.find(x => x.id === d.renew); sheet(`<h2 style="margin-top:0">${esc(docName(doc))}</h2><label for="du">Новый срок — действует до</label><input id="du" type="date" required value="${(() => { const x = pd(doc.until); x.setFullYear(x.getFullYear()+1); return ymd(x); })()}">`, () => { if (!val('du')) return false; doc.until = val('du'); }); }
+});
+const onS = e => {
+  const el = e.target; if (!el.dataset || !el.dataset.s || !S) return;
+  const [k, f] = el.dataset.s.split('.');
+  if (el.type === 'radio' && !el.checked) return;
+  S[k][f] = el.value;
+  if (f === 'mode' || f === 'type') { const y = window.scrollY; render(); window.scrollTo(0, y); const r = document.querySelector(`input[name="${k}-${f}"][value="${el.value}"]`); if (r) r.focus({preventScroll:true}); }
+  else updateCalc();
+};
+document.addEventListener('input', onS);
+document.addEventListener('input', e => {
+  const id = e.target.id;
+  if (id && id.startsWith('t-') && id !== 't-round') { TR[id.slice(2)] = e.target.value; $('#tres').innerHTML = tripResult(); }
+  if (id === 'logq') { logQ = e.target.value; $('#loglist').innerHTML = logList(car()); }
+});
+document.addEventListener('change', e => {
+  const el = e.target, id = el.id, c = D && D.cars && D.cars.length ? car() : null;
+  if (!c) return;
+  if (id === 't-round') { TR.round = el.checked; $('#tres').innerHTML = tripResult(); }
+  if (id === 'logkind') { logKind = el.value; $('#loglist').innerHTML = logList(c); }
+  if (id === 'p-note' || id === 'p-pay') { const p = parkOf(c); if (p) { p[id === 'p-note' ? 'note' : 'payUntil'] = el.value; save(); if (id === 'p-pay') render(); } }
+  if (id === 'fn-plate' || id === 'fn-sts') { c[id === 'fn-plate' ? 'plate' : 'sts'] = el.value.trim().toUpperCase(); save(); render(); }
+  if (el.dataset.inote) { const x = D.inspects.find(i => i.id === curInsp); (x.notes = x.notes || {})[el.dataset.inote] = el.value; save(); }
+  if (id === 'h-sums') { histSums = el.checked; render(); }
+  if (el.name === 'season') { chkSeason = el.value; render(); }
+  if (el.dataset.chk) { const [key, i] = el.dataset.chk.split(':'); const all = (D.checks = D.checks || {}), m = (all[c.id] = all[c.id] || {}), s = (m[key] = m[key] || {}); if (el.checked) s[i] = true; else delete s[i]; save(); const y = window.scrollY; render(); window.scrollTo(0, y); }
+});
+document.addEventListener('input', e => { if (e.target.id === 'fl' || e.target.id === 'fs') { const l = parseFloat(val('fl').replace(',','.')), s = num(val('fs')); $('#fprice').textContent = l > 0 && s ? 'Цена: '+(s/l).toFixed(2).replace('.',',')+' ₽ за литр' : ''; } });
+document.addEventListener('change', e => { if (e.target.name === 'gearbox' && tab === 'setup') { const c = car(), old = gearOf(c); c.gearbox = e.target.value; save();
+  if (S && +S.gear.every === GEARS[old][1]) S.gear.every = GEARS[c.gearbox][1]; const y = window.scrollY; render(); window.scrollTo(0, y); } });
+document.addEventListener('change', e => { if (e.target.name === 'engine' && tab === 'setup') { const c = car(); c.engine = e.target.value; save(); if (S && c.engine === 'diesel' && +S.oil.every === 10) S.oil.every = 7.5; const y = window.scrollY; render(); window.scrollTo(0, y); } });
+$('#sheet').addEventListener('click', e => { if (e.target.id === 'sheet') closeSheet(); });
+document.addEventListener('submit', e => {
+  if (e.target.id === 'of') { e.preventDefault(); const id = uid(); D = {profile:{name:val('f-name'), city:val('f-city')}, cars:[readCar({id})], active:id, plans:[], log:[], parts:[], lastCode:'', docs:[], fuel:[]}; save(); haptic(); start(); S = null; tab = 'setup'; render(); window.scrollTo(0,0); }
+  if (e.target.id === 'rf') { e.preventDefault(); try { const x = JSON.parse(val('bk')); if (!x || !Array.isArray(x.cars) || !x.cars.length) throw 0; D = x; D.docs = D.docs || []; D.fuel = D.fuel || []; save(); closeSheet(); toast('Данные восстановлены'); start(); } catch(err){ toast('Это не похоже на копию «Моего гаража»'); } return; }
+  if (e.target.id === 'cf') { e.preventDefault(); codeQuery = val('cq').toUpperCase(); const c = car(); c.codes = c.codes || [];
+    codeQuery.split(/[\s,;]+/).filter(Boolean).slice(0, 6).forEach(x => { const k = x.replace(/[^A-Z0-9]/g,''); if (k.length >= 4) { c.codes = c.codes.filter(h => h.code !== k); c.codes.push({code: k, date: today()}); } });
+    c.codes = c.codes.slice(-15); save(); render(); return; }
+  if (e.target.id === 'pf') { e.preventDefault(); const c = normCode(val('code')); if (!c) return toast('Введите код'); D.lastCode = c; save(); render(); }
+});
+
+/* ================= Инструменты (вкладка «Ещё») ================= */
+const TOOLS = [
+  ['parts','Запчасти по коду','Поиск по OEM-номеру в магазинах'],
+  ['codes','Коды ошибок','Что значит P0171 и насколько это срочно'],
+  ['trip','Стоимость поездки','Топливо на дорогу и доля попутчиков'],
+  ['parking','Где машина','Место парковки, фото и маршрут'],
+  ['checks','Чек-листы к сезону','Подготовка к зиме и к лету'],
+  ['inspect','Осмотр б/у машины','Чек-лист при покупке и сравнение'],
+  ['history','История для продажи','Отчёт об обслуживании для покупателя'],
+  ['fines','Штрафы','Проверка на официальном сайте']
+];
+const SUB = TOOLS.map(t => t[0]);
+const backBtn = `<button class="link" data-t="tools">← Инструменты</button>`;
+function vTools(){
+  return `<h1>Инструменты</h1><p class="sub">Всё работает прямо на телефоне, данные никуда не отправляются</p>
+  <div class="tools">${TOOLS.map(([k,t,s]) => `<button class="tool" data-t="${k}"><b>${t}</b><span>${s}</span></button>`).join('')}</div>`;
+}
+
+/* ---------- коды ошибок OBD-II ---------- */
+const OBD = {};
+const addCode = (code, text, u) => { OBD[code] = [text, u]; };
+[['P0010','Цепь управления фазовращателем впускного распредвала (ряд 1)',1],['P0011','Впускной распредвал: опережение фаз больше нормы (ряд 1). Часто — уровень или состояние масла, клапан VANOS/VVT',1],
+ ['P0012','Впускной распредвал: запаздывание фаз (ряд 1). Проверяют масло, клапан фазовращателя, цепь ГРМ',1],['P0016','Рассогласование положения коленвала и распредвала (ряд 1). Возможна растянутая цепь ГРМ',2],
+ ['P0087','Давление в топливной рампе слишком низкое: насос, фильтр, регулятор давления',1],['P0088','Давление в топливной рампе слишком высокое',1],
+ ['P0100','Неисправность цепи датчика массового расхода воздуха (ДМРВ)',1],['P0101','ДМРВ: показания вне диапазона. Подсос воздуха, грязный датчик, воздушный фильтр',1],
+ ['P0102','ДМРВ: низкий сигнал',1],['P0103','ДМРВ: высокий сигнал',1],['P0105','Цепь датчика абсолютного давления (MAP)',1],['P0106','Датчик абсолютного давления (MAP): показания вне диапазона',1],
+ ['P0110','Цепь датчика температуры впускного воздуха',0],['P0113','Датчик температуры впускного воздуха: высокий сигнал (часто обрыв)',0],
+ ['P0115','Цепь датчика температуры охлаждающей жидкости',1],['P0116','Датчик температуры ОЖ: показания вне диапазона',1],['P0117','Датчик температуры ОЖ: низкий сигнал',1],['P0118','Датчик температуры ОЖ: высокий сигнал',1],
+ ['P0120','Цепь датчика положения дроссельной заслонки (педали)',1],['P0121','Датчик положения дросселя: показания вне диапазона',1],['P0122','Датчик положения дросселя: низкий сигнал',1],['P0123','Датчик положения дросселя: высокий сигнал',1],
+ ['P0128','Двигатель долго не прогревается до рабочей температуры. Чаще всего — термостат застрял открытым',0],
+ ['P0130','Цепь датчика кислорода (лямбда-зонд) до катализатора, ряд 1',0],['P0131','Лямбда-зонд 1 (ряд 1): низкое напряжение',0],['P0132','Лямбда-зонд 1 (ряд 1): высокое напряжение',0],
+ ['P0133','Лямбда-зонд 1 (ряд 1): медленный отклик — датчик стареет',0],['P0134','Лямбда-зонд 1 (ряд 1): нет активности',0],['P0135','Подогрев лямбда-зонда 1 (ряд 1): неисправность цепи',0],
+ ['P0136','Цепь лямбда-зонда после катализатора (ряд 1)',0],['P0141','Подогрев лямбда-зонда после катализатора (ряд 1)',0],
+ ['P0171','Слишком бедная смесь (ряд 1). Частые причины: подсос воздуха, ДМРВ, топливный насос или фильтр, форсунки',1],['P0172','Слишком богатая смесь (ряд 1): форсунки, ДМРВ, давление топлива, лямбда-зонд',1],
+ ['P0174','Слишком бедная смесь (ряд 2). Частые причины: подсос воздуха, ДМРВ, давление топлива',1],['P0175','Слишком богатая смесь (ряд 2)',1],
+ ['P0217','Перегрев двигателя. Остановитесь и заглушите мотор, проверьте уровень антифриза на холодную',2],
+ ['P0230','Цепь топливного насоса',1],['P0234','Турбина: давление наддува выше нормы',2],['P0299','Турбина: недостаточное давление наддува. Утечки во впуске, перепускной клапан, сама турбина',1],
+ ['P0300','Случайные пропуски воспламенения в нескольких цилиндрах. Свечи, катушки, подсос воздуха, топливо',2],
+ ['P0325','Цепь датчика детонации 1 (ряд 1)',1],['P0335','Цепь датчика положения коленвала. Мотор может глохнуть или не заводиться',2],
+ ['P0340','Цепь датчика положения распредвала (ряд 1)',1],['P0341','Датчик положения распредвала: сигнал вне диапазона',1],
+ ['P0380','Цепь свечей накала (дизель). Зимой возможен трудный пуск',1],['P0670','Цепь блока управления свечами накала (дизель)',1],
+ ['P0400','Система рециркуляции выхлопных газов (EGR): неисправность потока',0],['P0401','EGR: недостаточный поток — часто закоксован клапан',0],['P0402','EGR: избыточный поток',1],
+ ['P0420','Эффективность катализатора ниже нормы (ряд 1). Катализатор изношен или неисправен лямбда-зонд после него',0],['P0430','Эффективность катализатора ниже нормы (ряд 2)',0],
+ ['P0440','Система улавливания паров топлива (EVAP): неисправность',0],['P0441','EVAP: неправильный поток продувки — клапан адсорбера',0],['P0442','EVAP: небольшая утечка. Сначала проверьте, плотно ли закрыта крышка бака',0],
+ ['P0446','EVAP: цепь клапана вентиляции',0],['P0455','EVAP: большая утечка. Часто — не закрыта или повреждена крышка бака',0],['P0456','EVAP: очень маленькая утечка',0],
+ ['P0500','Датчик скорости автомобиля',1],['P0505','Система регулирования холостого хода',1],['P0506','Обороты холостого хода ниже нормы',0],['P0507','Обороты холостого хода выше нормы — часто подсос воздуха',0],
+ ['P0562','Низкое напряжение бортовой сети: аккумулятор, генератор, клеммы',1],['P0563','Высокое напряжение бортовой сети — проверьте генератор (регулятор напряжения)',1],
+ ['P0600','Ошибка связи блока управления',1],['P0601','Ошибка контрольной суммы памяти блока управления двигателем',1],['P0606','Неисправность процессора блока управления двигателем',1],
+ ['P0700','Блок управления коробкой сообщает о неисправности — нужны коды самой коробки',1],['P0715','Датчик скорости входного вала коробки',1],['P0720','Датчик скорости выходного вала коробки',1],
+ ['P0730','Неверное передаточное число — коробка «не держит» передачу. Проверьте уровень и состояние масла в коробке',2],
+ ['P0740','Цепь муфты блокировки гидротрансформатора',1],['P0741','Муфта блокировки гидротрансформатора: проскальзывание или не включается',1],
+ ['P2002','Эффективность сажевого фильтра ниже нормы (дизель)',1],['P2463','Сажевый фильтр забит сажей (дизель). Нужна регенерация — длительная поездка по трассе или на СТО',1],
+ ['P2096','Коррекция топливоподачи после катализатора: слишком бедная смесь (ряд 1)',0],['P2097','Коррекция топливоподачи после катализатора: слишком богатая смесь (ряд 1)',0],
+ ['P2187','Бедная смесь на холостом ходу (ряд 1) — чаще всего подсос воздуха',1],['P2188','Богатая смесь на холостом ходу (ряд 1)',1],
+ ['U0100','Нет связи с блоком управления двигателем: проводка, разъёмы, питание блока',2],['U0101','Нет связи с блоком управления коробкой',1],['U0121','Нет связи с блоком ABS',1],
+ ['C0035','Цепь датчика скорости переднего левого колеса (ABS)',1],['C0040','Цепь датчика скорости переднего правого колеса (ABS)',1],['C0045','Цепь датчика скорости заднего левого колеса (ABS)',1],['C0050','Цепь датчика скорости заднего правого колеса (ABS)',1]
+].forEach(x => addCode(...x));
+for (let i = 1; i <= 8; i++) { addCode('P020'+i, 'Цепь форсунки '+i+'-го цилиндра', 1); addCode('P030'+i, 'Пропуски воспламенения в '+i+'-м цилиндре. Обычно — свеча, катушка зажигания или форсунка этого цилиндра', 2); }
+const OBD_LETTER = {P:'двигатель и коробка', B:'кузов: подушки, климат, свет, комфорт', C:'шасси: ABS, ESP, подвеска, рулевое', U:'связь между блоками (CAN-шина)'};
+const OBD_AREA = {'0':'топливо, воздух и экология','1':'топливо и воздух: датчики и смесь','2':'топливо и воздух: форсунки','3':'зажигание и пропуски воспламенения','4':'экология: EGR, катализатор, пары топлива',
+  '5':'скорость и холостой ход','6':'блок управления и его цепи','7':'коробка передач','8':'коробка передач','9':'коробка передач и блоки управления','A':'гибридная система','B':'гибридная система','C':'гибридная система'};
+const URG = [['t-ok','Не срочно','Можно ездить, но запишитесь на диагностику в ближайшие недели.'],['t-warn','Скоро','Запишитесь на диагностику в ближайшие дни, избегайте больших нагрузок.'],['t-bad','Срочно','Ограничьте поездки и как можно скорее покажите машину мастеру.']];
+function explainCode(raw, c){
+  const code = raw.toUpperCase().replace(/[^A-Z0-9]/g,'');
+  const q = encodeURIComponent(code+' '+[c.brand, c.model].filter(Boolean).join(' ')+' ошибка');
+  const search = `<a href="https://yandex.ru/search/?text=${q}" target="_blank" rel="noopener">Искать «${esc(code)}» для ${esc(c.brand)} ${esc(c.model)}<small>форумы и разборы именно для вашей машины</small></a>`;
+  if (!/^[PBCU][0-9A-F]{4}$/.test(code)) return `<div class="item"><b class="num">${esc(code)}</b><p class="sub" style="margin:4px 0">Это не стандартный OBD-код. Похоже на код производителя — например, у BMW коды вида 2A82 или 30FF. Расшифровку лучше искать с маркой машины.</p><div class="links" style="grid-template-columns:minmax(0,1fr)">${search}</div></div>`;
+  const known = OBD[code], L = code[0], own = code[1] === '1' || (code[1] === '3' && L !== 'P');
+  const u = known ? URG[known[1]] : null;
+  return `<div class="item"><div class="row"><b class="sp num" style="font-size:18px">${esc(code)}</b>${u ? `<span class="tag ${u[0]}">${u[1]}</span>` : ''}</div>
+    <p style="margin:6px 0">${known ? esc(known[0]) : 'Этого кода нет в справочнике приложения.'}</p>
+    <p class="sub" style="margin:0">Система: ${OBD_LETTER[L]}${L === 'P' && OBD_AREA[code[2]] ? ' · '+OBD_AREA[code[2]] : ''} · ${own ? 'код производителя — смысл зависит от марки' : 'общий код для всех марок'}</p>
+    ${u ? `<p class="sub" style="margin:6px 0 0">${u[2]}</p>` : ''}
+    <div class="links" style="grid-template-columns:minmax(0,1fr)">${search}</div></div>`;
+}
+let codeQuery = '';
+function vCodes(){
+  const c = car(), hist = c.codes || [];
+  const codes = codeQuery.split(/[\s,;]+/).filter(Boolean).slice(0, 6);
+  return `${backBtn}<h1>Коды ошибок</h1><p class="sub">Введите код со сканера или из приложения OBD-адаптера</p>
+  <div class="card"><form id="cf"><label for="cq">Код ошибки</label><input id="cq" class="num" autocomplete="off" placeholder="P0171 или несколько через пробел" value="${esc(codeQuery)}"><div class="row" style="margin-top:10px"><button class="sp">Расшифровать</button></div></form>
+    ${codes.length ? codes.map(x => explainCode(x, c)).join('') : ''}</div>
+  <div class="tip">Если лампа Check Engine <b>мигает</b> — это сильные пропуски воспламенения: несгоревшее топливо может испортить катализатор. Снизьте нагрузку и как можно скорее езжайте на СТО. Красные лампы давления масла или температуры — остановитесь и заглушите мотор.</div>
+  <h2>Мои ошибки</h2><div class="card">${hist.length ? hist.slice().reverse().map(h => `<div class="item row"><button class="link sp num" data-code="${esc(h.code)}" style="text-align:left;justify-content:flex-start">${esc(h.code)}</button><span class="sub">${fd(h.date)}</span></div>`).join('') : '<div class="empty">Здесь сохранятся коды, которые вы проверяли, — удобно показать мастеру.</div>'}</div>
+  <p class="note">Расшифровка — подсказка, а не диагноз: один и тот же код бывает из-за разных причин. Окончательно причину находит диагностика.</p>`;
+}
+
+/* ---------- стоимость поездки ---------- */
+const TR = {dist:'', round:false, people:1, cons:'', price:''};
+function lastPrice(c){ const f = carFuel(c).slice().sort((a,b) => b.date.localeCompare(a.date))[0]; return f ? f.sum / f.liters : null; }
+function tripResult(){
+  const d = parseFloat(String(TR.dist).replace(',','.')) * (TR.round ? 2 : 1), co = parseFloat(String(TR.cons).replace(',','.')), pr = parseFloat(String(TR.price).replace(',','.')), n = Math.max(1, parseInt(TR.people) || 1);
+  if (!(d > 0) || !(co > 0) || !(pr > 0)) return '<span class="sub">Введите расстояние — расход и цену литра приложение подставит из ваших заправок.</span>';
+  const l = d * co / 100, sum = l * pr;
+  return `<div class="trip-res"><span class="sub">Топливо на ${km(Math.round(d))}</span><b class="big num">${rub(sum)}</b><span class="sub">${l.toFixed(1).replace('.',',')} л${n > 1 ? ` · по ${rub(sum / n)} с человека (${n} чел.)` : ''}</span></div>`;
+}
+function vTrip(){
+  const c = car(), st = fuelStats(c), lp = lastPrice(c);
+  if (TR.cons === '') TR.cons = st.avg ? st.avg.toFixed(1).replace('.',',') : '';
+  if (TR.price === '') TR.price = lp ? lp.toFixed(2).replace('.',',') : '';
+  return `${backBtn}<h1>Стоимость поездки</h1><p class="sub">${esc(c.brand)} ${esc(c.model)}</p>
+  <div class="card"><div id="tres">${tripResult()}</div>
+    <div class="g2"><div><label for="t-dist">Расстояние, км</label><input id="t-dist" class="num" inputmode="decimal" value="${esc(TR.dist)}" placeholder="420"></div>
+    <div><label for="t-people">Сколько человек</label><input id="t-people" class="num" inputmode="numeric" value="${esc(TR.people)}"></div>
+    <div><label for="t-cons">Расход, л/100 км</label><input id="t-cons" class="num" inputmode="decimal" value="${esc(TR.cons)}" placeholder="9"></div>
+    <div><label for="t-price">Цена литра, ₽</label><input id="t-price" class="num" inputmode="decimal" value="${esc(TR.price)}" placeholder="62"></div></div>
+    <label class="row" style="color:var(--ink);font-size:15px;margin-top:12px"><input type="checkbox" id="t-round" style="width:22px;height:22px"${TR.round?' checked':''}> Туда и обратно</label>
+    <p class="note">${st.avg ? 'Расход взят из ваших заправок.' : 'Когда запишете пару заправок до полного бака, расход подставится сам.'} На трассе расход обычно ниже городского.</p></div>`;
+}
+
+/* ---------- где машина ---------- */
+function getLocation(){
+  return new Promise(ok => {
+    const lm = inTg && tg.LocationManager && tg.isVersionAtLeast && tg.isVersionAtLeast('8.0') ? tg.LocationManager : null;
+    if (lm) { const go = () => lm.getLocation(d => ok(d ? {lat: d.latitude, lon: d.longitude} : null)); lm.isInited ? go() : lm.init(go); return; }
+    if (!navigator.geolocation) return ok(null);
+    navigator.geolocation.getCurrentPosition(p => ok({lat: p.coords.latitude, lon: p.coords.longitude}), () => ok(null), {enableHighAccuracy: true, timeout: 15000});
+  });
+}
+const parkOf = c => (D.parking = D.parking || {})[c.id];
+function vParking(){
+  const c = car(), p = parkOf(c);
+  let pay = '';
+  if (p && p.payUntil) { const [hh, mm] = p.payUntil.split(':').map(Number), end = new Date(); end.setHours(hh, mm, 0, 0); const left = Math.round((end - new Date()) / 60000);
+    pay = left >= 0 ? `<div class="tip">Парковка оплачена до ${esc(p.payUntil)} — осталось ${left >= 60 ? Math.floor(left/60)+' ч ' : ''}${left % 60} мин.</div>` : `<div class="tip" style="border-color:var(--bad)">Оплата парковки закончилась в ${esc(p.payUntil)}.</div>`; }
+  const ll = p && p.lat != null ? p.lat.toFixed(6)+','+p.lon.toFixed(6) : '';
+  return `${backBtn}<h1>Где машина</h1><p class="sub">${esc(c.brand)} ${esc(c.model)}</p>
+  ${p ? `<div class="card"><div class="row"><b class="sp">Машина оставлена</b><span class="sub">${new Date(p.at).toLocaleString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</span></div>
+    ${p.photo ? `<img src="${esc(p.photo)}" alt="Фото места парковки" class="park-photo">` : ''}
+    ${ll ? `<div class="links"><a href="https://yandex.ru/maps/?rtext=~${ll}&rtt=pd" target="_blank" rel="noopener">Маршрут пешком<small>Яндекс Карты</small></a><a href="https://www.google.com/maps/search/?api=1&query=${ll}" target="_blank" rel="noopener">Точка на карте<small>Google Карты</small></a></div>` : '<p class="sub">Без координат — только заметка и фото.</p>'}
+    <label for="p-note">Заметка</label><input id="p-note" value="${esc(p.note||'')}" placeholder="3 этаж, ряд B, у лифта">
+    <label for="p-pay">Парковка оплачена до</label><input id="p-pay" type="time" value="${esc(p.payUntil||'')}">
+    ${pay}
+    <div class="row" style="margin-top:12px"><label class="btn ghost sp" for="park-file" style="background:transparent;color:var(--ink);border:1px solid var(--line)">${p.photo?'Другое фото':'+ Фото места'}</label><button class="ghost" data-act="parkclear">Забрал машину</button></div>
+    <input type="file" id="park-file" accept="image/*" hidden></div>`
+  : `<div class="card"><div class="empty" style="padding-top:0">Оставили машину в незнакомом месте? Запомните точку — потом приложение проложит маршрут обратно.</div></div>`}
+  <button data-act="parkhere" style="width:100%">${p ? 'Запомнить новое место' : 'Запомнить место здесь'}</button>
+  <p class="note">Геопозиция берётся один раз, когда вы нажимаете кнопку, и хранится только на телефоне. Об окончании оплаты приложение предупреждает, только когда оно открыто.</p>`;
+}
+
+/* ---------- штрафы ---------- */
+function vFines(){
+  const c = car();
+  return `${backBtn}<h1>Штрафы</h1><p class="sub">${esc(c.brand)} ${esc(c.model)}</p>
+  <div class="card"><p style="margin-top:0">Проверить штрафы можно на официальных сайтах — понадобятся госномер и номер свидетельства о регистрации (СТС). Сохраните их здесь, чтобы не искать документы.</p>
+    <div class="g2"><div><label for="fn-plate">Госномер</label><input id="fn-plate" class="num" value="${esc(c.plate||'')}" placeholder="А123ВС152"></div><div><label for="fn-sts">Номер СТС</label><input id="fn-sts" class="num" value="${esc(c.sts||'')}" placeholder="1234 567890"></div></div>
+    <div class="row" style="margin-top:10px">${c.plate?'<button class="ghost sp small" data-copy="plate">Скопировать номер</button>':''}${c.sts?'<button class="ghost sp small" data-copy="sts">Скопировать СТС</button>':''}</div>
+    <div class="links" style="grid-template-columns:minmax(0,1fr)"><a href="https://xn--90adear.xn--p1ai/check/fines" target="_blank" rel="noopener">Госавтоинспекция — проверка штрафов<small>гибдд.рф</small></a><a href="https://www.gosuslugi.ru/" target="_blank" rel="noopener">Госуслуги — раздел «Штрафы»<small>там же можно оплатить</small></a></div></div>
+  <p class="note">Приложение само штрафы не проверяет — для этого нужен сервер. Номер и СТС хранятся только на этом телефоне.</p>`;
+}
+
+/* ---------- сезонные чек-листы ---------- */
+const WINTER = ['Переобуться на зимнюю резину (когда среднесуточная около +5…+7 °C)','Проверить аккумулятор: заряд, пусковой ток, клеммы','Проверить антифриз тестером — до какой температуры не замёрзнет',
+  'Залить зимнюю незамерзайку в бачок омывателя','Проверить дворники, при необходимости поставить зимние','Положить щётку, скребок и перчатки','Провода для прикуривания или пусковое устройство',
+  'Обработать уплотнители дверей силиконовой смазкой — чтобы не примерзали','Проверить печку и обогревы стёкол, зеркал, сидений','Проверить фары и свет — темнеет рано'];
+const WINTER_DIESEL = ['Дизель: заправляться зимним или арктическим топливом на проверенных АЗС','Дизель: проверить свечи накала','Дизель: слить воду из топливного фильтра'];
+const SUMMER = ['Переобуться на летнюю резину (ночи стабильно выше +5 °C)','Помыть днище и колёсные арки от реагентов','Проверить кондиционер — если слабо холодит, на диагностику',
+  'Заменить салонный фильтр','Залить летнюю жидкость в омыватель','Проверить дворники после зимы','Проверить тормоза и подвеску после зимних ям','Закрасить сколы на кузове, пока не пошла ржавчина','Убрать зимнюю резину на хранение и записать в приложении, где она лежит'];
+let chkSeason = null;
+const curSeason = () => { const d = new Date(), m = d.getMonth(), y = d.getFullYear(); return m >= 8 || m <= 1 ? {s:'w', y: m >= 8 ? y : y-1} : {s:'s', y}; };
+function vChecks(){
+  const c = car(), cur = curSeason(); if (!chkSeason) chkSeason = cur.s;
+  const y = chkSeason === cur.s ? cur.y : (cur.s === 'w' ? cur.y + 1 : cur.y);  /* другой сезон — ближайший следующий */
+  const key = chkSeason + y, items = chkSeason === 'w' ? WINTER.concat(isDiesel(c) ? WINTER_DIESEL : []) : SUMMER;
+  const done = ((D.checks = D.checks || {})[c.id] || {})[key] || {}, n = items.filter((_, i) => done[i]).length;
+  return `${backBtn}<h1>Чек-листы к сезону</h1><p class="sub">${esc(c.brand)} ${esc(c.model)} · отметки сбрасываются с новым сезоном</p>
+  <div class="seg" role="radiogroup">${[['w','Зима'],['s','Лето']].map(([v,l]) => `<label class="opt"><input type="radio" name="season" value="${v}"${chkSeason===v?' checked':''}><span>${l}${v===cur.s?' · сейчас':''}</span></label>`).join('')}</div>
+  <div class="card" style="margin-top:12px"><div class="row"><b class="sp">${chkSeason === 'w' ? 'Зима '+y+'/'+String(y+1).slice(2) : 'Лето '+y}</b><span class="sub num">${n} из ${items.length}</span></div>
+    <div class="bar"><i style="width:${Math.round(n/items.length*100)}%;background:var(--ok)"></i></div>
+    ${items.map((t, i) => `<label class="chk"><input type="checkbox" data-chk="${key}:${i}"${done[i]?' checked':''}><span>${esc(t)}</span></label>`).join('')}</div>`;
+}
+
+/* ---------- осмотр подержанной машины ---------- */
+const INSP = [
+  ['Документы', ['VIN в ПТС/СТС совпадает с VIN на кузове и под стеклом','Продавец — собственник по ПТС (или есть доверенность)','Число владельцев и сроки владения выглядят нормально','Проверка на сайте Госавтоинспекции: ДТП, розыск, ограничения','Машины нет в реестре залогов','Пробег по сервисным документам и истории сходится с одометром']],
+  ['Кузов', ['Зазоры между деталями ровные с обеих сторон','Толщина краски примерно одинаковая (толщиномер)','Нет ржавчины на порогах, арках, низе дверей и днище','Нет следов сварки и шпаклёвки в проёмах и багажнике','Стёкла и фары без замен или с объяснимыми заменами','В салоне и багажнике нет сырости и запаха плесени']],
+  ['Двигатель', ['Запуск на холодную — попросите продавца не прогревать заранее','Нет сизого или чёрного дыма из выхлопа','Холостой ход ровный, без стуков и вибраций','Нет течей масла и антифриза','Под крышкой маслозаливной горловины нет эмульсии','В расширительном бачке антифриз без масляной плёнки']],
+  ['Коробка и ходовая', ['Передачи включаются без рывков, задержек и пробуксовок','Сцепление не буксует (для механики)','Нет стуков на неровностях','Машину не уводит при разгоне и торможении','Руль стоит ровно, без люфта','Тормоза без вибрации, скрипа и увода']],
+  ['Электрика и салон', ['Сканер не показывает ошибок (Check Engine, ABS, подушки)','Приборы, свет, стеклоподъёмники работают','Кондиционер холодит, печка греет','Износ руля, педалей и сиденья соответствует пробегу','Нет следов срабатывания подушек безопасности']]
+];
+const INSP_KEYS = INSP.flatMap(([_, items], s) => items.map((_, i) => s+'-'+i));
+let curInsp = null;
+const inspSum = x => { const v = Object.values(x.st || {}); return {ok: v.filter(s => s === 'ok').length, bad: v.filter(s => s === 'bad').length, left: INSP_KEYS.length - v.length}; };
+function vInspect(){
+  const list = D.inspects = D.inspects || [];
+  const x = list.find(i => i.id === curInsp);
+  if (!x) return `${backBtn}<h1>Осмотр б/у машины</h1><p class="sub">Чек-лист при покупке: отмечайте, что в порядке и где проблемы, потом сравните машины</p>
+    <div class="card">${list.length ? list.slice().sort((a,b) => inspSum(a).bad - inspSum(b).bad).map(i => { const s = inspSum(i); return `<button class="insp-row" data-insp="${esc(i.id)}"><span class="sp" style="text-align:left"><b>${esc(i.title)}</b><span class="sub" style="display:block">${i.price ? rub(i.price)+' · ' : ''}${fd(i.date)}</span></span><span class="tag t-ok">${s.ok} ок</span>${s.bad?`<span class="tag t-bad">${s.bad} пробл.</span>`:''}</button>`; }).join('')
+      : '<div class="empty" style="padding-top:0">Едете смотреть машину? Создайте осмотр и идите по списку — ничего не забудете.</div>'}
+    <div class="row" style="margin-top:12px"><button class="sp" data-act="newinsp">+ Новый осмотр</button></div></div>
+    ${list.length > 1 ? '<p class="note">Машины отсортированы по числу найденных проблем — сверху лучшая.</p>' : ''}`;
+  const s = inspSum(x);
+  return `<button class="link" data-act="inspback">← Все осмотры</button><h1>${esc(x.title)}</h1><p class="sub">${x.price ? rub(x.price)+' · ' : ''}${fd(x.date)} · ${s.ok} в порядке · ${s.bad} проблем · ${s.left} не проверено</p>
+  ${INSP.map(([title, items], si) => `<h2>${title}</h2><div class="card">${si === 0 ? `<div class="links" style="margin-top:0;margin-bottom:8px"><a href="https://xn--90adear.xn--p1ai/check/auto" target="_blank" rel="noopener">Проверка авто<small>гибдд.рф, по VIN</small></a><a href="https://www.reestr-zalogov.ru/" target="_blank" rel="noopener">Реестр залогов<small>reestr-zalogov.ru</small></a></div>` : ''}
+    ${items.map((t, i) => { const k = si+'-'+i, v = (x.st || {})[k]; return `<div class="item"><div>${esc(t)}</div><div class="row" style="margin-top:6px"><button class="small ${v==='ok'?'':'ghost'}" data-ist="${k}:ok"${v==='ok'?' style="background:var(--ok);color:#fff"':''}>В порядке</button><button class="small ${v==='bad'?'':'ghost'}" data-ist="${k}:bad"${v==='bad'?' style="background:var(--bad);color:#fff"':''}>Проблема</button></div>
+      ${v === 'bad' ? `<input data-inote="${k}" value="${esc((x.notes||{})[k]||'')}" placeholder="Что именно не так" aria-label="Что именно не так" style="margin-top:8px">` : ''}</div>`; }).join('')}</div>`).join('')}
+  <div class="row" style="margin-top:8px"><button class="ghost sp" data-act="delinsp" style="color:var(--bad)">Удалить осмотр</button></div>`;
+}
+
+/* ---------- история для продажи ---------- */
+let histSums = true;
+function historyData(c){
+  const log = D.log.filter(l => l.carId === c.id).sort((a,b) => b.date.localeCompare(a.date) || b.km - a.km);
+  return {log, total: log.reduce((s,l) => s + (+l.cost||0), 0), plans: carPlans(c).filter(p => !p.sto)};
+}
+function historyText(c){
+  const h = historyData(c);
+  return `${c.brand} ${c.model}${c.year?' ('+c.year+')':''}${c.vin?'\nVIN: '+c.vin:''}\nПробег: ${km(c.mileage)}\nИстория обслуживания на ${fd(today())}\n\n`+
+    h.log.map(l => `${fd(l.date)} · ${km(l.km)} — ${l.kind}${l.note?' ('+l.note+')':''}${histSums && l.cost?' — '+rub(l.cost):''}`).join('\n')+
+    (histSums ? `\n\nВсего на обслуживание: ${rub(h.total)}` : '')+
+    (h.plans.length ? '\n\nСледующие работы:\n'+h.plans.map(p => { const s = status(p, c); return `${p.kind}: ${s.nk != null ? 'на '+km(s.nk) : ''}${s.due ? ' (≈ '+fd(s.due)+')' : ''}`; }).join('\n') : '');
+}
+function historyHTML(c){
+  const h = historyData(c);
+  return `<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>История обслуживания — ${esc(c.brand)} ${esc(c.model)}</title>
+<style>body{font:15px/1.5 system-ui,sans-serif;max-width:720px;margin:24px auto;padding:0 16px;color:#14171a}h1{font-size:26px;margin:0}table{width:100%;border-collapse:collapse;margin-top:16px}td,th{padding:8px 6px;border-bottom:1px solid #e5e7eb;text-align:left;vertical-align:top}td.r,th.r{text-align:right;white-space:nowrap}.sub{color:#6b7280}</style></head><body>
+<h1>${esc(c.brand)} ${esc(c.model)}${c.year?' · '+esc(c.year):''}</h1><p class="sub">${c.vin?'VIN '+esc(c.vin)+' · ':''}пробег ${km(c.mileage)} · история обслуживания на ${fd(today())}</p>
+<table><tr><th>Дата</th><th class="r">Пробег</th><th>Работа</th>${histSums?'<th class="r">Сумма</th>':''}</tr>
+${h.log.map(l => `<tr><td>${fd(l.date)}</td><td class="r">${km(l.km)}</td><td>${esc(l.kind)}${l.note?'<br><span class="sub">'+esc(l.note)+'</span>':''}</td>${histSums?`<td class="r">${l.cost?rub(l.cost):'—'}</td>`:''}</tr>`).join('')}
+</table>${histSums?`<p><b>Всего на обслуживание: ${rub(h.total)}</b></p>`:''}<p class="sub">Сформировано в приложении «Мой гараж» по записям владельца.</p></body></html>`;
+}
+function vHistory(){
+  const c = car(), h = historyData(c);
+  return `${backBtn}<h1>История для продажи</h1><p class="sub">Покажите покупателю, что за машиной следили, — это аргумент за цену</p>
+  <label class="row" style="font-size:15px;margin:12px 0;color:var(--ink)"><input type="checkbox" id="h-sums" style="width:22px;height:22px"${histSums?' checked':''}> Показывать суммы</label>
+  <div class="card"><h2 style="margin:0">${esc(c.brand)} ${esc(c.model)}${c.year?' · '+esc(c.year):''}</h2><p class="sub" style="margin:2px 0 8px">${c.vin?'VIN '+esc(c.vin)+' · ':''}пробег ${km(c.mileage)} · на ${fd(today())}</p>
+    ${h.log.length ? h.log.map(l => `<div class="item"><div class="row"><b class="sp">${esc(l.kind)}</b>${histSums && l.cost ? `<span class="num">${rub(l.cost)}</span>` : ''}</div><div class="sub">${fd(l.date)} · ${km(l.km)}${l.note?' · '+esc(l.note):''}${l.photo?' · есть фото чека':''}</div></div>`).join('')
+      + (histSums ? `<div class="item row"><span class="sp sub">Всего на обслуживание</span><b class="num">${rub(h.total)}</b></div>` : '')
+      : '<div class="empty">В журнале работ пока нет записей — отчёт соберётся из них.</div>'}</div>
+  <div class="row"><button class="sp" data-act="histcopy">Скопировать текстом</button><button class="ghost sp" data-act="histfile">Сохранить страницей</button></div>
+  <p class="note">В отчёт попадают только работы из журнала: без имени, документов и места парковки.</p>`;
+}
+
+/* ---------- прогноз трат на год ---------- */
+const addDaysFrom = (s, n) => { const d = pd(s); d.setDate(d.getDate() + Math.round(n)); return ymd(d); };
+function avgCost(c, kind){ const v = D.log.filter(l => l.carId === c.id && l.kind === kind && +l.cost > 0).map(l => +l.cost); return v.length ? v.reduce((a,b) => a+b, 0) / v.length : null; }
+function yearForecast(c){
+  const v = perDay(c), end = addDays(365), rows = [];
+  carPlans(c).forEach(p => {
+    const s = status(p, c); if (!s.due) return;
+    const step = Math.min(p.everyKm && v ? p.everyKm / v : Infinity, p.everyMonths ? p.everyMonths * 30.4 : Infinity);
+    let d = s.due < today() ? today() : s.due; const dates = [];
+    while (d <= end && dates.length < 12) { dates.push(d); if (!isFinite(step)) break; d = addDaysFrom(d, step); }
+    if (dates.length) rows.push({kind: p.kind, dates, cost: avgCost(c, p.kind)});
+  });
+  const st = fuelStats(c), lp = lastPrice(c), fuel = v && st.avg && lp ? v * 365 * st.avg / 100 * lp : null;
+  return {rows, fuel, known: rows.reduce((s,r) => s + (r.cost ? r.cost * r.dates.length : 0), 0)};
+}
+function vForecast(c){
+  const f = yearForecast(c);
+  if (!f.rows.length && !f.fuel) return '';
+  return `<h2>Прогноз на 12 месяцев</h2><div class="card">
+    ${f.rows.map(r => `<div class="item"><div class="row"><b class="sp">${esc(r.kind)}${r.dates.length > 1 ? ' × '+r.dates.length : ''}</b><span class="num">${r.cost ? '≈ '+rub(r.cost * r.dates.length) : '<span class="sub">цена?</span>'}</span></div><div class="sub">${r.dates.map(fds).join(', ')}</div></div>`).join('')}
+    ${f.fuel ? `<div class="item row"><b class="sp">Топливо</b><span class="num">≈ ${rub(f.fuel)}</span></div>` : ''}
+    <div class="item row"><span class="sp sub">Итого с известными ценами</span><b class="num">≈ ${rub(f.known + (f.fuel || 0))}</b></div>
+    <p class="note">Даты — по вашему пробегу, цены — по прошлым чекам из журнала. Где написано «цена?», добавьте стоимость в журнал при следующей замене.</p></div>`;
+}
+
+/* ---------- журнал: поиск и фото ---------- */
+let logQ = '', logKind = '', logPhotoFor = null, pendingLogPhoto = null;
+function logList(c){
+  const all = D.log.filter(l => l.carId === c.id).sort((a,b) => b.date.localeCompare(a.date) || b.km - a.km);
+  const q = logQ.trim().toLowerCase();
+  const log = all.filter(l => (!logKind || l.kind === logKind) && (!q || (l.kind+' '+(l.note||'')).toLowerCase().includes(q)));
+  const total = log.reduce((s,l) => s + (+l.cost||0), 0);
+  if (!all.length) return '<div class="empty">Записей пока нет.</div>';
+  if (!log.length) return '<div class="empty">Ничего не нашлось.</div>';
+  return log.map(l => `<div class="item"><div class="row">${l.photo ? `<button class="thumb" data-photo="${esc(l.id)}" aria-label="Фото"><img src="${esc(l.photo)}" alt=""></button>` : ''}<b class="sp">${esc(l.kind)}</b>${l.cost?`<span class="num">${(+l.cost).toLocaleString('ru-RU')} ₽</span>`:''}</div>
+    <div class="row"><span class="sub sp">${fd(l.date)} · ${km(l.km)}${l.note?' · '+esc(l.note):''}</span>${l.photo ? '' : `<button class="small ghost" data-addphoto="${esc(l.id)}">+ Фото</button>`}<button class="small ghost" data-dellog="${esc(l.id)}" aria-label="Удалить">✕</button></div></div>`).join('')
+    + `<div class="item row"><span class="sp sub">${q || logKind ? 'Найдено записей: '+log.length+', на сумму' : 'Всего потрачено'}</span><b class="num">${total.toLocaleString('ru-RU')} ₽</b></div>`;
+}
+function vLog(c){
+  const kinds = [...new Set(D.log.filter(l => l.carId === c.id).map(l => l.kind))].sort();
+  return `<h2>Журнал работ</h2><div class="card">
+    ${kinds.length > 1 || logQ ? `<div class="g2" style="margin-bottom:8px"><div><input id="logq" value="${esc(logQ)}" placeholder="Поиск: колодки, Castrol…" aria-label="Поиск по журналу"></div><div><select id="logkind" aria-label="Тип работ"><option value="">Все работы</option>${kinds.map(k => `<option${k===logKind?' selected':''}>${esc(k)}</option>`).join('')}</select></div></div>` : ''}
+    <div id="loglist">${logList(c)}</div>
+    <input type="file" id="log-file" accept="image/*" hidden>
+    <div class="row" style="margin-top:12px"><button class="sp" data-act="addlog">+ Запись в журнал</button></div></div>`;
+}
+
+function render(){
+  const app = $('#app');
+  if (!D) { $('#tabs').hidden = true; app.innerHTML = vOnboard(); return; }
+  if (tab === 'setup') { if (!S) initS(car()); $('#tabs').hidden = true; app.innerHTML = vSetup(); updateCalc(); return; }
+  $('#tabs').hidden = false;
+  document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === (SUB.includes(tab) ? 'tools' : tab)));
+  app.innerHTML = ({garage:vGarage, service:vService, costs:vCosts, weather:vWeather, tools:vTools, parts:vParts, codes:vCodes, trip:vTrip, parking:vParking, fines:vFines, checks:vChecks, inspect:vInspect, history:vHistory})[tab]();
+  if (tg && tg.BackButton) { if (SUB.includes(tab)) tg.BackButton.show(); else if (!$('#sheet').classList.contains('on')) tg.BackButton.hide(); }
+}
+function start(){ tab = 'garage'; render(); window.scrollTo(0,0); if (D && D.profile.city) loadWeather(); }
+
+if (inTg) {
+  tg.ready(); tg.expand();
+  const tp = tg.themeParams || {}, r = document.documentElement.style;
+  if (tp.bg_color) { r.setProperty('--bg', tp.secondary_bg_color || tp.bg_color); r.setProperty('--card', tp.bg_color); }
+  if (tp.text_color) r.setProperty('--ink', tp.text_color);
+  if (tp.hint_color) r.setProperty('--hint', tp.hint_color);
+  if (tp.button_color) { r.setProperty('--btn', tp.button_color); r.setProperty('--btnt', tp.button_text_color || '#fff'); }
+  if (tg.BackButton) tg.BackButton.onClick(() => { if ($('#sheet').classList.contains('on')) closeSheet(); else if (SUB.includes(tab)) { if (tab === 'inspect' && curInsp) curInsp = null; else tab = 'tools'; render(); window.scrollTo(0,0); } });
+}
+load().then(start);
+}
+</script>
+</body>
+</html>
