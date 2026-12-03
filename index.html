@@ -97,6 +97,7 @@ textarea{resize:vertical}
 .insp-row{width:100%;display:flex;gap:8px;align-items:center;background:none;color:var(--ink);border-top:1px solid var(--line);border-radius:0;padding:12px 0;font-weight:400}.insp-row:first-child{border-top:0;padding-top:0}
 .trip-res{display:flex;flex-direction:column;padding:4px 0 6px}.trip-res .big{font-size:40px}
 .pp{padding:6px 0 10px;border-bottom:1px solid var(--line)}.findbtn{display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border-radius:10px;border:1px solid var(--acc);color:var(--acc);font-weight:600;font-size:14px;text-decoration:none}
+.findbtn.done{border-color:var(--ok);color:var(--ok)}
 .toast{position:fixed;left:50%;bottom:80px;transform:translateX(-50%);background:var(--ink);color:var(--card);padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:10}.toast.on{opacity:1}
 </style>
 </head>
@@ -136,7 +137,7 @@ const KEY = 'garage-v1';
 async function load(){
   let raw = null; try { raw = localStorage.getItem(KEY); } catch(e){}
   try { D = raw ? JSON.parse(raw) : null; } catch(e){ D = null; }
-  if (D) { D.docs = D.docs || []; D.fuel = D.fuel || []; }
+  if (D) { D.docs = (D.docs || []).filter(d => d.kind !== 'ОСАГО' && d.kind !== 'КАСКО'); D.fuel = D.fuel || []; (D.cars || []).forEach(c => { delete c.plate; delete c.sts; }); }
 }
 function save(){
   try { localStorage.setItem(KEY, JSON.stringify(D)); }
@@ -336,7 +337,7 @@ function vCosts(){
 const monthLine = d => `${mName(d.m,true)}: топливо ${rub(d.fuel)}, ТО и ремонт ${rub(d.serv)} — всего ${rub(d.fuel + d.serv)}`;
 
 /* ---------- документы ---------- */
-const DOC_KINDS = ['ОСАГО','КАСКО','Диагностическая карта','Водительское удостоверение','Аптечка','Огнетушитель','Другое'];
+const DOC_KINDS = ['Диагностическая карта','Водительское удостоверение','Аптечка','Огнетушитель','Другое'];
 const docName = d => d.kind === 'Другое' ? (d.name || 'Документ') : d.kind;
 function docStatus(d){
   const left = Math.round((pd(d.until) - pd(today())) / 864e5);
@@ -348,7 +349,7 @@ function vDocs(c){
   return `<div class="card">${list.length ? list.map(d => { const s = docStatus(d); return `<div class="item"><div class="row"><b class="sp">${esc(docName(d))}</b><span class="tag t-${s.lvl}">${s.lvl==='ok'?'Действует':s.lvl==='warn'?'Скоро':'Продлить'}</span></div>
     <div class="sub">до ${fd(d.until)} · ${esc(s.text)}${d.note?' · '+esc(d.note):''}${!d.carId?' · для всех машин':''}</div>
     <div class="row" style="margin-top:6px"><button class="link" data-cal="d:${esc(d.id)}">Напомнить в календаре</button><span class="sp"></span><button class="small ghost" data-renew="${esc(d.id)}">Продлил</button><button class="small ghost" data-deldoc="${esc(d.id)}" aria-label="Удалить">✕</button></div></div>`; }).join('')
-    : '<div class="empty">Добавьте ОСАГО, диагностическую карту, права — приложение покажет, когда истекает срок.</div>'}
+    : '<div class="empty">Добавьте диагностическую карту, права, аптечку — приложение покажет, когда истекает срок.</div>'}
   <div class="row" style="margin-top:12px"><button class="sp" data-act="adddoc">+ Документ</button></div></div>`;
 }
 
@@ -371,17 +372,23 @@ function icsText(items, weekly){
     'SUMMARY:'+icsEsc('Обновить пробег в «Моём гараже»'),'DESCRIPTION:'+icsEsc('Откройте приложение и обновите пробег — так прогноз ТО будет точным.'), ...alarm('Обновить пробег','PT19H'), 'END:VEVENT'); }
   L.push('END:VCALENDAR'); return L.join('\r\n');
 }
+async function copyText(t, ok){
+  try { await navigator.clipboard.writeText(t); toast(ok || 'Скопировано'); return true; } catch(e){}
+  try { const a = document.createElement('textarea'); a.value = t; a.setAttribute('readonly',''); a.style.position = 'fixed'; a.style.opacity = '0'; document.body.appendChild(a); a.select(); const r = document.execCommand('copy'); a.remove(); if (r) { toast(ok || 'Скопировано'); return true; } } catch(e){}
+  toast('Не получилось скопировать'); return false;
+}
 function downloadFile(text, name, type){
   try { const url = URL.createObjectURL(new Blob([text], {type})); const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000); toast('Файл сохранён — откройте его, чтобы добавить в календарь'); }
   catch(e){ toast('Не получилось сохранить файл'); }
 }
-const gcal = e => 'https://calendar.google.com/calendar/render?action=TEMPLATE&text='+encodeURIComponent(e.title)+'&dates='+e.date.replace(/-/g,'')+'/'+nextDay(e.date).replace(/-/g,'')+'&details='+encodeURIComponent(e.desc);
+const gcal = e => 'https://calendar.google.com/calendar/render?action=TEMPLATE&text='+encodeURIComponent(e.title)+'&dates='+e.date.replace(/-/g,'')+'/'+nextDay(e.date).replace(/-/g,'')+'&details='+encodeURIComponent(e.desc)+(e.weekly ? '&recur='+encodeURIComponent('RRULE:FREQ=WEEKLY') : '');
+const kmWeekly = () => ({id:'km', date: nextDay(today()), weekly: true, title: 'Обновить пробег в «Моём гараже»', desc: 'Откройте приложение и обновите пробег — так прогноз ТО будет точным.'});
+const calAdded = new Set();
 function calSheet(key){
   const e = calItem(key); if (!e || !e.date) return toast('Для этого пункта пока нет даты');
   $('#sheetBody').innerHTML = `<h2 style="margin-top:0">Напоминание в календаре</h2><p><b>${esc(e.title)}</b><br><span class="sub">${fd(e.date)}${key[0]==='p' ? (e.date <= today() ? ' — уже пора' : ' — прогноз по пробегу') : ''}</span></p>
-    <p class="note">Календарь телефона сам напомнит за 3 дня и в сам день утром. Сервер для этого не нужен.</p>
-    <div class="links" style="grid-template-columns:minmax(0,1fr)"><a href="${esc(gcal(e))}" target="_blank" rel="noopener">Google Календарь<small>откроется в браузере, событие добавится в ваш аккаунт</small></a></div>
-    <div class="row" style="margin-top:8px"><button class="sp" data-ics="${esc(key)}">Файл .ics — iPhone, Яндекс, Outlook</button></div>
+    <div class="links" style="grid-template-columns:minmax(0,1fr)"><a href="${esc(gcal(e))}" target="_blank" rel="noopener" data-added="${esc(e.id)}">Добавить в Google Календарь<small>откроется браузер — нажмите там «Сохранить» и вернитесь в Telegram</small></a></div>
+    <p class="note">Календарь пришлёт уведомление о событии по вашим обычным настройкам. Если вы не вошли в Google, браузер сначала попросит войти.</p>
     <div class="row" style="margin-top:8px"><button class="ghost sp" data-act="close">Закрыть</button></div>`;
   $('#sheet').classList.add('on'); if (tg && tg.BackButton) tg.BackButton.show();
 }
@@ -392,7 +399,7 @@ function vService(){
   <h2>План и напоминания</h2>
   <div class="card">${plans.length ? plans.map(p=>planHTML(p,c,true)).join('') : '<div class="empty">Добавьте, что и как часто нужно менять — приложение посчитает, когда пора.</div>'}
   <div class="row" style="margin-top:12px"><button class="sp" data-act="addplan">+ Интервал ТО</button>${plans.length?'':'<button class="ghost" data-act="presets">Типовой набор</button>'}</div></div>
-  <div class="card"><b>Напоминания без сервера</b><p class="sub" style="margin:4px 0 10px">Добавьте все сроки ТО и документов в календарь телефона одним файлом — он сам напомнит заранее. Плюс раз в неделю напомнит обновить пробег.</p><button data-act="icsall" style="width:100%">Всё в календарь (.ics)</button></div>
+  <div class="card"><b>Напоминания без сервера</b><p class="sub" style="margin:4px 0 10px">Добавьте сроки ТО и документов в Google Календарь — он сам напомнит заранее. Плюс можно поставить еженедельное напоминание обновить пробег.</p><button data-act="icsall" style="width:100%">Всё в календарь</button></div>
   ${vLog(c)}`;
 }
 const WMO = c => c===0?['Ясно','☀']:c<=2?['Малооблачно','⛅']:c===3?['Пасмурно','☁']:c<=48?['Туман','≋']:c<=57?['Морось','☂']:c<=67?['Дождь','☂']:c<=77?['Снег','❄']:c<=82?['Ливень','☂']:c<=86?['Снегопад','❄']:['Гроза','⚡'];
@@ -656,7 +663,7 @@ const acts = {
       plans:[{id:uid(),carId:id,kind:OIL,everyKm:8000,everyMonths:12,lastKm:180000,lastDate:ago(7)},{id:uid(),carId:id,kind:PLUG,everyKm:30000,everyMonths:0,lastKm:160000,lastDate:null,approx:true},{id:uid(),carId:id,kind:BRAKE,everyKm:40000,everyMonths:24,lastKm:null,lastDate:null,sto:true},{id:uid(),carId:id,kind:COOL,everyKm:60000,everyMonths:24,lastKm:null,lastDate:null,withOil:true,setKm:186400},{id:uid(),carId:id,kind:GEAR,everyKm:60000,everyMonths:0,lastKm:140000,lastDate:null,approx:true},{id:uid(),carId:id,kind:'Воздушный фильтр',everyKm:30000,everyMonths:24,lastKm:171000,lastDate:ago(14)}],
       log:[{id:uid(),carId:id,date:ago(9),km:177900,kind:'Замена масла и масляного фильтра',cost:6500,note:'5W-30, 6,5 л'},{id:uid(),carId:id,date:ago(14),km:171000,kind:'Воздушный фильтр',cost:1800,note:''},{id:uid(),carId:id,date:ago(1),km:184600,kind:'Тормозные колодки',cost:5400,note:'передние'},{id:uid(),carId:id,date:ago(3),km:181800,kind:'Шиномонтаж',cost:2400,note:'поставили зимние'}],
       fuel:(() => { const f = []; let k = 182900; [70,58,46,33,21,9,1].forEach((dd,i) => { const d = pd(t); d.setDate(d.getDate()-dd); const l = [46,41.5,44,39,47.2,43,45][i]; k += i ? Math.round(l / 0.094) : 0; f.push({id:uid(),carId:id,date:ymd(d),km:Math.min(k,186400),liters:l,sum:Math.round(l*[61.2,61.5,61.9,62.3,62.8,63.1,63.4][i]),full:i!==3}); }); return f; })(),
-      parts:[], lastCode:'', docs:[{id:uid(), carId:id, kind:'ОСАГО', name:'', until:(() => { const d = pd(t); d.setDate(d.getDate()+20); return ymd(d); })(), note:'Продлить онлайн'},{id:uid(), carId:null, kind:'Водительское удостоверение', name:'', until:'2031-06-15', note:''}]};
+      parts:[], lastCode:'', docs:[{id:uid(), carId:id, kind:'Аптечка', name:'', until:(() => { const d = pd(t); d.setDate(d.getDate()+20); return ymd(d); })(), note:'Заменить просроченные бинты'},{id:uid(), carId:null, kind:'Водительское удостоверение', name:'', until:'2031-06-15', note:''}]};
     save(); start();
   },
   profile(){ sheet(`<h2 style="margin-top:0">Анкета</h2><label for="f-name">Имя</label><input id="f-name" value="${esc(D.profile.name)}"><label for="f-city">Город</label><input id="f-city" required value="${esc(D.profile.city)}">
@@ -688,8 +695,12 @@ const acts = {
       const p = D.plans.find(p=>p.carId===c.id && p.kind===e.kind); if (p && (!p.lastDate || p.sto || p.withOil || p.dueKm || e.date >= p.lastDate)) { clearFlags(p); p.lastDate = e.date; p.lastKm = e.km; }
       if (e.km > c.mileage) setKm(c, e.km); }); },
   savepart(){ const c = car(); sheet(`<h2 style="margin-top:0">Сохранить деталь</h2><p class="sub num">${esc(D.lastCode)}</p><label for="pn">Что это</label><input id="pn" required placeholder="Масляный фильтр">`, () => { D.parts.push({id:uid(), carId:c.id, code:D.lastCode, name:val('pn')}); }); },
-  icsall(){ const c = car(); const items = [...carPlans(c).map(p => calItem('p:'+p.id)), ...carDocs(c).map(d => calItem('d:'+d.id))].filter(e => e && e.date);
-    downloadFile(icsText(items, true), 'moy-garazh.ics', 'text/calendar;charset=utf-8'); },
+  icsall(){ const c = car(); const items = [...carPlans(c).map(p => calItem('p:'+p.id)), ...carDocs(c).map(d => calItem('d:'+d.id))].filter(e => e && e.date).concat([kmWeekly()]);
+    $('#sheetBody').innerHTML = `<h2 style="margin-top:0">Всё в календарь</h2><p class="note" style="margin-top:0">Нажимайте «Добавить» по очереди: откроется Google Календарь — нажмите там «Сохранить» и вернитесь в Telegram. Добавленные отмечаются галочкой.</p>
+      ${items.map(e => `<div class="item row"><div class="sp"><b>${esc(e.title)}</b><div class="sub">${e.weekly ? 'каждую неделю' : fd(e.date)}</div></div><a class="findbtn${calAdded.has(e.id)?' done':''}" href="${esc(gcal(e))}" target="_blank" rel="noopener" data-added="${esc(e.id)}">${calAdded.has(e.id)?'✓ Добавлено':'Добавить'}</a></div>`).join('')}
+      <p class="note">Даты ТО — прогноз по вашему пробегу. Если начнёте ездить больше или меньше, добавьте события заново.</p>
+      <div class="row" style="margin-top:8px"><button class="ghost sp" data-act="close">Готово</button></div>`;
+    $('#sheet').classList.add('on'); if (tg && tg.BackButton) tg.BackButton.show(); },
   adddoc(){ sheet(`<h2 style="margin-top:0">Документ</h2><label for="dk">Что это</label><select id="dk">${DOC_KINDS.map(k=>`<option>${k}</option>`).join('')}</select>
     <label for="dn">Название (если «Другое»)</label><input id="dn" placeholder="Например, пропуск на парковку">
     <label for="du">Действует до</label><input id="du" type="date" required>
@@ -698,13 +709,13 @@ const acts = {
     <label class="row" style="color:var(--ink);font-size:15px;margin-top:12px"><input type="checkbox" id="dall" style="width:22px;height:22px"> Относится ко всем машинам (например, права)</label>`,
     () => { if (!val('du')) return false; const k = val('dk'); D.docs.push({id: uid(), carId: ($('#dall').checked || k === 'Водительское удостоверение') ? null : car().id, kind: k, name: val('dn'), until: val('du'), note: val('dnote')}); }); },
   backup(){ closeSheet(); $('#sheetBody').innerHTML = `<h2 style="margin-top:0">Резервная копия</h2>
-    <p class="note" style="margin-top:0">Данные хранятся только на этом телефоне — на серверы они не отправляются. Чтобы не потерять их при смене телефона или очистке Telegram, сохраните копию: файлом или скопируйте текст и отправьте себе в «Избранное».</p>
-    <div class="row" style="margin-top:12px"><button class="sp" data-act="bkfile">Сохранить файлом</button><button class="ghost sp" data-act="bkcopy">Скопировать</button></div>
+    <p class="note" style="margin-top:0">Данные хранятся только на этом телефоне — на серверы они не отправляются. Чтобы не потерять их при смене телефона или очистке Telegram, скопируйте копию и отправьте себе в «Избранное» в Telegram.</p>
+    <div class="row" style="margin-top:12px"><button class="sp" data-act="bkcopy">Скопировать копию</button></div>
+    <details class="help"><summary>Не копируется? Показать текст</summary><p class="note">Нажмите на поле, выделите всё и скопируйте вручную.</p><textarea id="bkshow" rows="4" class="num" style="font-size:12px" readonly>${esc(JSON.stringify(D))}</textarea></details>
     <h2>Восстановить</h2><form id="rf"><label for="bk">Вставьте текст копии</label><textarea id="bk" rows="4" class="num" style="font-size:13px"></textarea>
     <div class="row" style="margin-top:10px"><button class="sp">Восстановить</button><button type="button" class="ghost" data-act="close">Закрыть</button></div></form>`;
     $('#sheet').classList.add('on'); if (tg && tg.BackButton) tg.BackButton.show(); },
-  bkfile(){ downloadFile(JSON.stringify(D), 'moy-garazh-kopiya.json', 'application/json'); },
-  async bkcopy(){ try { await navigator.clipboard.writeText(JSON.stringify(D)); toast('Скопировано — вставьте себе в «Избранное»'); } catch(e){ toast('Не получилось скопировать — сохраните файлом'); } },
+  bkcopy(){ copyText(JSON.stringify(D), 'Скопировано — вставьте себе в «Избранное»'); },
   addtyre(){ tyreSheet(null); },
   battery(){ const b = car().battery || {}; sheet(`<h2 style="margin-top:0">Аккумулятор</h2><label for="bd">Когда установлен</label><input id="bd" type="month" required value="${esc(b.date||'')}">
     <div class="g2"><div><label for="bb">Марка</label><input id="bb" value="${esc(b.brand||'')}" placeholder="Varta"></div><div><label for="bi">Ёмкость и ток</label><input id="bi" value="${esc(b.info||'')}" placeholder="70 А·ч, 760 А"></div></div>
@@ -716,7 +727,7 @@ const acts = {
       ${PASS_HELP[k] ? `<div class="row" style="margin-top:6px"><a class="findbtn" href="${esc(passQuery(c, k))}" target="_blank" rel="noopener">Найти для моей машины</a></div><p class="note" style="margin-top:4px">${PASS_HELP[k][1]}</p>` : ''}</div>`).join('')}`,
     () => { const c = car(); c.passport = {}; PASS.forEach(([k]) => { const v = val('pp-'+k); if (v) c.passport[k] = v; }); }); },
   async passcopy(){ const c = car(), p = c.passport || {}; const t = c.brand+' '+c.model+(c.year?' ('+c.year+')':'')+(c.vin?'\nVIN '+c.vin:'')+'\n'+PASS.filter(([k])=>p[k]).map(([k,l])=>l+': '+p[k]).join('\n');
-    try { await navigator.clipboard.writeText(t); toast('Скопировано — можно отправить продавцу'); } catch(e){ toast('Не получилось скопировать'); } },
+    copyText(t, 'Скопировано — можно отправить продавцу'); },
   addfuel(){ const c = car(); sheet(`<h2 style="margin-top:0">Заправка</h2>
     <div class="g2"><div><label for="fd">Дата</label><input id="fd" type="date" value="${today()}"></div><div><label for="fk">Пробег, км</label><input id="fk" class="num" inputmode="numeric" value="${c.mileage}"></div>
     <div><label for="fl">Литров</label><input id="fl" class="num" inputmode="decimal" required placeholder="45"></div><div><label for="fs">Сумма, ₽</label><input id="fs" class="num" inputmode="numeric" required placeholder="2800"></div></div>
@@ -735,13 +746,13 @@ const acts = {
     () => { if (!val('in-t')) return false; const x = {id: uid(), title: val('in-t'), price: num(val('in-p')) || 0, date: today(), st: {}, notes: {}}; (D.inspects = D.inspects || []).push(x); curInsp = x.id; }); },
   inspback(){ curInsp = null; render(); window.scrollTo(0,0); },
   delinsp(){ D.inspects = D.inspects.filter(i => i.id !== curInsp); curInsp = null; save(); render(); },
-  async histcopy(){ try { await navigator.clipboard.writeText(historyText(car())); toast('Скопировано — можно отправить покупателю'); } catch(e){ toast('Не получилось скопировать'); } },
-  histfile(){ const c = car(); downloadFile(historyHTML(c), 'istoriya-obsluzhivaniya.html', 'text/html;charset=utf-8'); },
+  histcopy(){ copyText(historyText(car()), 'Скопировано — вставьте в сообщение покупателю'); },
   wxreload: loadWeather
 };
 
 document.addEventListener('click', e => {
   const ext = e.target.closest('a[target=_blank]');
+  if (ext && ext.dataset.added) { calAdded.add(ext.dataset.added); if (ext.classList.contains('findbtn')) { ext.classList.add('done'); ext.textContent = '✓ Добавлено'; } }
   if (ext && inTg && tg.openLink) { e.preventDefault(); tg.openLink(ext.href); return; }
   const b = e.target.closest('button,[data-car]'); if (!b) return;
   const d = b.dataset;
@@ -762,7 +773,7 @@ document.addEventListener('click', e => {
   if (d.code) { codeQuery = d.code; render(); window.scrollTo(0,0); }
   if (d.insp) { curInsp = d.insp; render(); window.scrollTo(0,0); }
   if (d.ist) { const x = D.inspects.find(i => i.id === curInsp), [k, v] = d.ist.split(':'); x.st = x.st || {}; if (x.st[k] === v) delete x.st[k]; else x.st[k] = v; save(); const y = window.scrollY; render(); window.scrollTo(0, y); }
-  if (d.copy) { const v = car()[d.copy]; navigator.clipboard.writeText(v).then(() => toast('Скопировано'), () => toast('Не получилось скопировать')); }
+  if (d.copy) { copyText(car()[d.copy]); }
   if (d.month !== undefined) { const md = monthData(car()); document.querySelectorAll('.col').forEach(x => x.classList.toggle('on', x === b)); $('#mdetail').textContent = monthLine(md[+d.month]); }
   if (d.delfuel) { D.fuel = D.fuel.filter(x => x.id !== d.delfuel); save(); render(); }
   if (d.tyreedit) { tyreSheet(car().tyres.find(x => x.id === d.tyreedit)); }
@@ -796,7 +807,6 @@ document.addEventListener('change', e => {
   if (id === 't-round') { TR.round = el.checked; $('#tres').innerHTML = tripResult(); }
   if (id === 'logkind') { logKind = el.value; $('#loglist').innerHTML = logList(c); }
   if (id === 'p-note' || id === 'p-pay') { const p = parkOf(c); if (p) { p[id === 'p-note' ? 'note' : 'payUntil'] = el.value; save(); if (id === 'p-pay') render(); } }
-  if (id === 'fn-plate' || id === 'fn-sts') { c[id === 'fn-plate' ? 'plate' : 'sts'] = el.value.trim().toUpperCase(); save(); render(); }
   if (el.dataset.inote) { const x = D.inspects.find(i => i.id === curInsp); (x.notes = x.notes || {})[el.dataset.inote] = el.value; save(); }
   if (id === 'h-sums') { histSums = el.checked; render(); }
   if (el.name === 'season') { chkSeason = el.value; render(); }
@@ -824,8 +834,7 @@ const TOOLS = [
   ['parking','Где машина','Место парковки, фото и маршрут'],
   ['checks','Чек-листы к сезону','Подготовка к зиме и к лету'],
   ['inspect','Осмотр б/у машины','Чек-лист при покупке и сравнение'],
-  ['history','История для продажи','Отчёт об обслуживании для покупателя'],
-  ['fines','Штрафы','Проверка на официальном сайте']
+  ['history','История для продажи','Отчёт об обслуживании для покупателя']
 ];
 const SUB = TOOLS.map(t => t[0]);
 const backBtn = `<button class="link" data-t="tools">← Инструменты</button>`;
@@ -956,17 +965,6 @@ function vParking(){
   <p class="note">Геопозиция берётся один раз, когда вы нажимаете кнопку, и хранится только на телефоне. Об окончании оплаты приложение предупреждает, только когда оно открыто.</p>`;
 }
 
-/* ---------- штрафы ---------- */
-function vFines(){
-  const c = car();
-  return `${backBtn}<h1>Штрафы</h1><p class="sub">${esc(c.brand)} ${esc(c.model)}</p>
-  <div class="card"><p style="margin-top:0">Проверить штрафы можно на официальных сайтах — понадобятся госномер и номер свидетельства о регистрации (СТС). Сохраните их здесь, чтобы не искать документы.</p>
-    <div class="g2"><div><label for="fn-plate">Госномер</label><input id="fn-plate" class="num" value="${esc(c.plate||'')}" placeholder="А123ВС152"></div><div><label for="fn-sts">Номер СТС</label><input id="fn-sts" class="num" value="${esc(c.sts||'')}" placeholder="1234 567890"></div></div>
-    <div class="row" style="margin-top:10px">${c.plate?'<button class="ghost sp small" data-copy="plate">Скопировать номер</button>':''}${c.sts?'<button class="ghost sp small" data-copy="sts">Скопировать СТС</button>':''}</div>
-    <div class="links" style="grid-template-columns:minmax(0,1fr)"><a href="https://xn--90adear.xn--p1ai/check/fines" target="_blank" rel="noopener">Госавтоинспекция — проверка штрафов<small>гибдд.рф</small></a><a href="https://www.gosuslugi.ru/" target="_blank" rel="noopener">Госуслуги — раздел «Штрафы»<small>там же можно оплатить</small></a></div></div>
-  <p class="note">Приложение само штрафы не проверяет — для этого нужен сервер. Номер и СТС хранятся только на этом телефоне.</p>`;
-}
-
 /* ---------- сезонные чек-листы ---------- */
 const WINTER = ['Переобуться на зимнюю резину (когда среднесуточная около +5…+7 °C)','Проверить аккумулятор: заряд, пусковой ток, клеммы','Проверить антифриз тестером — до какой температуры не замёрзнет',
   'Залить зимнюю незамерзайку в бачок омывателя','Проверить дворники, при необходимости поставить зимние','Положить щётку, скребок и перчатки','Провода для прикуривания или пусковое устройство',
@@ -1045,7 +1043,7 @@ function vHistory(){
     ${h.log.length ? h.log.map(l => `<div class="item"><div class="row"><b class="sp">${esc(l.kind)}</b>${histSums && l.cost ? `<span class="num">${rub(l.cost)}</span>` : ''}</div><div class="sub">${fd(l.date)} · ${km(l.km)}${l.note?' · '+esc(l.note):''}${l.photo?' · есть фото чека':''}</div></div>`).join('')
       + (histSums ? `<div class="item row"><span class="sp sub">Всего на обслуживание</span><b class="num">${rub(h.total)}</b></div>` : '')
       : '<div class="empty">В журнале работ пока нет записей — отчёт соберётся из них.</div>'}</div>
-  <div class="row"><button class="sp" data-act="histcopy">Скопировать текстом</button><button class="ghost sp" data-act="histfile">Сохранить страницей</button></div>
+  <div class="row"><button class="sp" data-act="histcopy">Скопировать для покупателя</button></div>
   <p class="note">В отчёт попадают только работы из журнала: без имени, документов и места парковки.</p>`;
 }
 
@@ -1102,7 +1100,7 @@ function render(){
   if (tab === 'setup') { if (!S) initS(car()); $('#tabs').hidden = true; app.innerHTML = vSetup(); updateCalc(); return; }
   $('#tabs').hidden = false;
   document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === (SUB.includes(tab) ? 'tools' : tab)));
-  app.innerHTML = ({garage:vGarage, service:vService, costs:vCosts, weather:vWeather, tools:vTools, parts:vParts, codes:vCodes, trip:vTrip, parking:vParking, fines:vFines, checks:vChecks, inspect:vInspect, history:vHistory})[tab]();
+  app.innerHTML = ({garage:vGarage, service:vService, costs:vCosts, weather:vWeather, tools:vTools, parts:vParts, codes:vCodes, trip:vTrip, parking:vParking, checks:vChecks, inspect:vInspect, history:vHistory})[tab]();
   if (tg && tg.BackButton) { if (SUB.includes(tab)) tg.BackButton.show(); else if (!$('#sheet').classList.contains('on')) tg.BackButton.hide(); }
 }
 function start(){ tab = 'garage'; render(); window.scrollTo(0,0); if (D && D.profile.city) loadWeather(); }
