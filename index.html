@@ -96,6 +96,7 @@ textarea{resize:vertical}
 .park-photo{width:100%;border-radius:12px;margin:10px 0 0;max-height:260px;object-fit:cover}
 .insp-row{width:100%;display:flex;gap:8px;align-items:center;background:none;color:var(--ink);border-top:1px solid var(--line);border-radius:0;padding:12px 0;font-weight:400}.insp-row:first-child{border-top:0;padding-top:0}
 .trip-res{display:flex;flex-direction:column;padding:4px 0 6px}.trip-res .big{font-size:40px}
+.pp{padding:6px 0 10px;border-bottom:1px solid var(--line)}.findbtn{display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border-radius:10px;border:1px solid var(--acc);color:var(--acc);font-weight:600;font-size:14px;text-decoration:none}
 .toast{position:fixed;left:50%;bottom:80px;transform:translateX(-50%);background:var(--ink);color:var(--card);padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:10}.toast.on{opacity:1}
 </style>
 </head>
@@ -265,6 +266,26 @@ function tyreSheet(t){
 /* ---------- паспорт машины ---------- */
 const PASS = [['oil','Моторное масло','вязкость и допуск'],['oilVol','Объём масла','литров с фильтром'],['gear','Масло в коробке',''],['coolant','Антифриз','тип и объём'],['brakeFl','Тормозная жидкость','DOT 4 и т. п.'],
   ['tyre','Размер шин',''],['press','Давление в шинах','перед / зад'],['wipers','Дворники','длины в мм'],['bulbs','Лампы','ближний, дальний, ПТФ'],['paint','Код краски','на табличке в проёме двери'],['filters','Фильтры (коды)','масляный, воздушный, салонный'],['other','Ещё','']];
+/* для каждой графы паспорта: что искать и где посмотреть самому */
+const PASS_HELP = {
+  oil:     ['масло в двигатель вязкость допуск', 'Вязкость и допуск — в руководстве по эксплуатации или сервисной книжке. Если у машины есть допуск производителя (например, BMW LL-01, VW 502.00), ищите его на канистре.'],
+  oilVol:  ['сколько масла заливать в двигатель с заменой фильтра литров', 'В руководстве — раздел «Заправочные ёмкости». Лейте на поллитра меньше, проверьте щупом или по прибору и доливайте до отметки.'],
+  gear:    ['масло в коробку передач какое и сколько литров', 'Тип масла для коробки — в руководстве. Для автомата и вариатора важна точная спецификация жидкости: если не уверены, доверьте выбор СТО.'],
+  coolant: ['какой антифриз заливать и сколько литров', 'Тип антифриза — в руководстве. Цвет в бачке только подсказка: разные типы смешивать нельзя, поэтому если не уверены — уточните на СТО.'],
+  brakeFl: ['тормозная жидкость какая', 'Класс жидкости (DOT 4 и т. п.) обычно написан на крышке бачка тормозной жидкости под капотом.'],
+  tyre:    ['заводской размер шин и дисков', 'Размер написан на боковине шины (например, 225/45 R17) и на табличке в проёме водительской двери.'],
+  press:   ['давление в шинах', 'Табличка с давлением — в проёме водительской двери, на лючке бензобака или в руководстве. Давление проверяют на холодных шинах.'],
+  wipers:  ['размер дворников длина мм тип крепления', 'Длину можно измерить рулеткой по резинке старой щётки — водительская обычно длиннее. В магазине важен и тип крепления: возьмите старую щётку с собой или сфотографируйте место, где она крепится к поводку.'],
+  bulbs:   ['какие лампы ближний дальний ПТФ габариты поворотники', 'Тип лампы напечатан на её цоколе: H7, H11, W5W и т. п. Проще всего вынуть перегоревшую и показать в магазине. В руководстве есть раздел «Замена ламп».'],
+  paint:   ['где табличка с кодом краски', 'Код краски — на табличке в проёме двери, под капотом или в багажнике. Нужен, чтобы подобрать краску для сколов.'],
+  filters: ['артикулы фильтров масляный воздушный салонный', 'Точные артикулы подберут в магазине запчастей по VIN. Можно переписать номер со старого фильтра при замене.'],
+  other:   null
+};
+function passQuery(c, k){
+  const name = [c.brand, c.model, c.year, c.engineInfo].filter(Boolean).join(' ');
+  const gear = k === 'gear' && GEARS[c.gearbox] && c.gearbox !== 'unk' ? ' '+GEARS[c.gearbox][0].toLowerCase() : '';
+  return 'https://yandex.ru/search/?text=' + encodeURIComponent(name + gear + ' ' + PASS_HELP[k][0]);
+}
 function vPass(c){
   const p = c.passport || {}, rows = PASS.filter(([k]) => p[k]);
   return `<div class="card">${rows.length ? `<dl class="kv" style="margin:0">${rows.map(([k,l]) => `<dt>${l}</dt><dd>${esc(p[k])}</dd>`).join('')}</dl>`
@@ -572,9 +593,12 @@ function profileFields(p, c, carOnly){
   <div><label for="f-year">Год</label><input id="f-year" inputmode="numeric" value="${esc(c.year||'')}" placeholder="2008"></div><div><label for="f-km">Пробег, км</label><input id="f-km" inputmode="numeric" required value="${esc(c.mileage??'')}" placeholder="185000"></div></div>
   <label for="f-kmm">Сколько км в месяц примерно проезжаете</label><input id="f-kmm" class="num" inputmode="numeric" value="${esc(c.kmMonth||'')}" placeholder="1500">
   <p class="note">Нужно, чтобы прогнозировать даты ТО и ставить напоминания в календарь.</p>
+  <label for="f-eng">Двигатель: объём и код (необязательно)</label><input id="f-eng" value="${esc(c.engineInfo||'')}" placeholder="Например, 2.0 N46B20 — есть в СТС или ПТС">
+  <p class="note">Нужен, чтобы точнее находить масло, лампы и запчасти именно для вашей машины.</p>
   <label for="f-gear">Коробка передач</label><select id="f-gear">${Object.entries(GEARS).map(([v,x]) => `<option value="${v}"${(c.gearbox||'mt')===v?' selected':''}>${x[0]}</option>`).join('')}</select>
   <label for="f-engine">Двигатель</label><select id="f-engine"><option value="petrol"${c.engine!=='diesel'?' selected':''}>Бензин</option><option value="diesel"${c.engine==='diesel'?' selected':''}>Дизель</option></select>
-  <label for="f-vin">VIN (необязательно)</label><input id="f-vin" class="num" value="${esc(c.vin||'')}" maxlength="17">
+  <label for="f-vin">VIN или номер кузова (необязательно)</label><input id="f-vin" class="num" value="${esc(c.vin||'')}" maxlength="40" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="17 символов, например WBAVA31070NL12345">
+  <p class="note" id="vin-hint">${vinHint(c.vin||'')}</p>
   <label for="f-photo">Фото машины</label><div class="row"><img id="f-prev" class="prev" alt="" ${c.photo?`src="${esc(c.photo)}"`:'hidden'}><input type="file" id="f-photo" accept="image/*" class="sp"></div>`;
 }
 const val = id => ($('#'+id)?.value || '').trim();
@@ -601,7 +625,15 @@ document.addEventListener('change', async e => {
     if (el.id === 'park-file') { const p = parkOf(car()); if (p) { p.photo = data; save(); render(); } }
   } catch(err) { toast('Не получилось открыть фото — попробуйте другое'); }
 });
-const readCar = base => { if (pendingPhoto) { base.photo = pendingPhoto; pendingPhoto = null; } Object.assign(base, {brand:val('f-brand'), model:val('f-model'), year:val('f-year'), vin:val('f-vin').toUpperCase(), engine:val('f-engine')||'petrol', gearbox:val('f-gear')||'mt', kmMonth: num(val('f-kmm')) || 1500}); setKm(base, parseInt(val('f-km').replace(/\D/g,''))||0); return base; };
+/* подсказка к VIN: 17 символов, без I, O, Q; у японских машин бывает номер кузова другой длины */
+function vinHint(v){
+  v = String(v || '').toUpperCase().replace(/\s+/g,'');
+  if (!v) return 'VIN — 17 символов: в СТС, ПТС, на стойке двери или под лобовым стеклом. У японских праворульных машин вместо VIN бывает номер кузова, например GX110-6012345.';
+  if (/[IOQ]/.test(v) && v.length === 17) return v.length+' символов, но в VIN не бывает букв I, O и Q — проверьте: возможно, это цифры 1 и 0.';
+  if (v.length === 17) return '17 символов — длина правильная.';
+  return v.length+' символов. Обычный VIN — 17. Если у вас японская машина с номером кузова, так и должно быть.';
+}
+const readCar = base => { if (pendingPhoto) { base.photo = pendingPhoto; pendingPhoto = null; } Object.assign(base, {brand:val('f-brand'), model:val('f-model'), year:val('f-year'), vin:val('f-vin').toUpperCase().replace(/\s+/g,''), engine:val('f-engine')||'petrol', gearbox:val('f-gear')||'mt', engineInfo:val('f-eng'), kmMonth: num(val('f-kmm')) || 1500}); setKm(base, parseInt(val('f-km').replace(/\D/g,''))||0); return base; };
 
 /* ---------- шторка с формами ---------- */
 function sheet(html, onSubmit){
@@ -677,8 +709,11 @@ const acts = {
   battery(){ const b = car().battery || {}; sheet(`<h2 style="margin-top:0">Аккумулятор</h2><label for="bd">Когда установлен</label><input id="bd" type="month" required value="${esc(b.date||'')}">
     <div class="g2"><div><label for="bb">Марка</label><input id="bb" value="${esc(b.brand||'')}" placeholder="Varta"></div><div><label for="bi">Ёмкость и ток</label><input id="bi" value="${esc(b.info||'')}" placeholder="70 А·ч, 760 А"></div></div>
     <p class="note">Ёмкость и пусковой ток написаны на наклейке аккумулятора — пригодятся при покупке нового.</p>`, () => { if (!val('bd')) return false; car().battery = {date: val('bd'), brand: val('bb'), info: val('bi')}; }); },
-  passport(){ const p = car().passport || {}; sheet(`<h2 style="margin-top:0">Паспорт машины</h2><p class="note" style="margin-top:0">Заполните то, что знаете. Подсказку смотрите в руководстве по эксплуатации или на крышках, наклейках и табличках под капотом.</p>
-    ${PASS.map(([k,l,ph]) => `<label for="pp-${k}">${l}</label><input id="pp-${k}" value="${esc(p[k]||'')}"${ph?` placeholder="${esc(ph)}"`:''}>`).join('')}`,
+  passport(){ const c = car(), p = c.passport || {}; sheet(`<h2 style="margin-top:0">Паспорт машины</h2>
+    <p class="note" style="margin-top:0">У каждой графы есть кнопка «Найти»: она ищет ответ именно для ${esc([c.brand, c.model, c.year, c.engineInfo].filter(Boolean).join(' '))}. Найденное впишите в поле. Чем точнее указаны год и двигатель в анкете машины, тем точнее поиск.</p>
+    ${c.vin ? `<div class="tip" style="margin-bottom:6px">Самый точный способ — подбор по VIN в магазине запчастей. <button type="button" class="link" data-copy="vin">Скопировать VIN</button></div>` : ''}
+    ${PASS.map(([k,l,ph]) => `<div class="pp"><label for="pp-${k}">${l}</label><input id="pp-${k}" value="${esc(p[k]||'')}"${ph?` placeholder="${esc(ph)}"`:''}>
+      ${PASS_HELP[k] ? `<div class="row" style="margin-top:6px"><a class="findbtn" href="${esc(passQuery(c, k))}" target="_blank" rel="noopener">Найти для моей машины</a></div><p class="note" style="margin-top:4px">${PASS_HELP[k][1]}</p>` : ''}</div>`).join('')}`,
     () => { const c = car(); c.passport = {}; PASS.forEach(([k]) => { const v = val('pp-'+k); if (v) c.passport[k] = v; }); }); },
   async passcopy(){ const c = car(), p = c.passport || {}; const t = c.brand+' '+c.model+(c.year?' ('+c.year+')':'')+(c.vin?'\nVIN '+c.vin:'')+'\n'+PASS.filter(([k])=>p[k]).map(([k,l])=>l+': '+p[k]).join('\n');
     try { await navigator.clipboard.writeText(t); toast('Скопировано — можно отправить продавцу'); } catch(e){ toast('Не получилось скопировать'); } },
@@ -749,6 +784,7 @@ const onS = e => {
   else updateCalc();
 };
 document.addEventListener('input', onS);
+document.addEventListener('input', e => { if (e.target.id === 'f-vin') { const h = $('#vin-hint'); if (h) h.textContent = vinHint(e.target.value); } });
 document.addEventListener('input', e => {
   const id = e.target.id;
   if (id && id.startsWith('t-') && id !== 't-round') { TR[id.slice(2)] = e.target.value; $('#tres').innerHTML = tripResult(); }
