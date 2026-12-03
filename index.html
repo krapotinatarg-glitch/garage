@@ -98,6 +98,8 @@ textarea{resize:vertical}
 .trip-res{display:flex;flex-direction:column;padding:4px 0 6px}.trip-res .big{font-size:40px}
 .pp{padding:6px 0 10px;border-bottom:1px solid var(--line)}.findbtn{display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border-radius:10px;border:1px solid var(--acc);color:var(--acc);font-weight:600;font-size:14px;text-decoration:none}
 .findbtn.done{border-color:var(--ok);color:var(--ok)}
+.tlabel{font-size:13px;color:var(--hint);margin:12px 0 0}
+.tchips{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;scrollbar-width:thin}.tchips button{flex:none;min-width:52px;min-height:40px;font-size:15px}.tchips button.on{background:var(--acc);border-color:var(--acc);color:#fff}
 .toast{position:fixed;left:50%;bottom:80px;transform:translateX(-50%);background:var(--ink);color:var(--card);padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:10}.toast.on{opacity:1}
 </style>
 </head>
@@ -249,11 +251,41 @@ function vTyres(c){
   return `<div class="card">${rows || '<div class="empty" style="padding-top:0">Добавьте комплекты шин — приложение подскажет, когда их менять и где лежит второй комплект.</div>'}${bat}
     <div class="row" style="margin-top:12px"><button class="sp" data-act="addtyre">+ Комплект шин</button></div></div>`;
 }
+/* ---------- подбор размера шин: ширина → профиль → диаметр ---------- */
+const TW = [135,145,155,165,175,185,195,205,215,225,235,245,255,265,275,285,295,305,315];
+const TP = w => w <= 145 ? [70,80] : w <= 155 ? [65,70,80] : w <= 165 ? [60,65,70,80] : w <= 175 ? [55,60,65,70,80] : w <= 185 ? [55,60,65,70,75] : w <= 195 ? [45,50,55,60,65,70]
+  : w <= 215 ? [40,45,50,55,60,65,70] : w <= 235 ? [35,40,45,50,55,60,65,70,75] : w <= 285 ? [30,35,40,45,50,55,60,65,70] : [30,35,40,45];
+const RIM_BY_W = w => w <= 165 ? [13,14,15] : w <= 185 ? [13,14,15,16] : w <= 195 ? [14,15,16,17] : w <= 205 ? [15,16,17,18] : w <= 215 ? [15,16,17,18,19] : w <= 225 ? [15,16,17,18,19,20] : w <= 235 ? [15,16,17,18,19,20,21] : [16,17,18,19,20,21,22];
+/* диаметр колеса в мм должен быть правдоподобным для легковой машины или кроссовера */
+const TR_ = (w, p) => RIM_BY_W(w).filter(r => { const d = r * 25.4 + 2 * w * p / 100; return d >= 560 && d <= 820; });
+const parseTyre = s => { const m = String(s || '').match(/(\d{3})\s*\/\s*(\d{2})\s*Z?R?\s*(\d{2})/i); return m ? {w: +m[1], p: +m[2], r: +m[3]} : (String(s||'').match(/^(\d{3})/) ? {w: +RegExp.$1} : {}); };
+let TS = {};
+function tyrePick(){
+  const chips = (arr, key, sel, fmt) => `<div class="chips tchips">${arr.map(v => `<button type="button" data-${key}="${v}" class="${v===sel?'on':''}">${fmt ? fmt(v) : v}</button>`).join('')}</div>`;
+  let out = `<div class="tlabel">1. Ширина, мм</div>${chips(TW, 'tw', TS.w)}`;
+  if (TS.w) out += `<div class="tlabel">2. Профиль (высота боковины), %</div>${chips(TP(TS.w), 'tp', TS.p)}`;
+  if (TS.w && TS.p) { const rims = TR_(TS.w, TS.p); out += `<div class="tlabel">3. Диаметр диска</div>${rims.length ? chips(rims, 'tr', TS.r, v => 'R'+v) : '<p class="note">Для такого сочетания обычных размеров нет — проверьте ширину и профиль или впишите размер вручную.</p>'}`; }
+  return out;
+}
+function centerChips(){ document.querySelectorAll('#tzpick .tchips').forEach(row => { const on = row.querySelector('.on'); if (on) row.scrollLeft = on.offsetLeft - row.offsetLeft - row.clientWidth / 2 + on.offsetWidth / 2; }); }
+function tyreSet(k, v){
+  TS[k] = +v;
+  if (k === 'w') { if (!TP(TS.w).includes(TS.p)) delete TS.p; }
+  if (TS.w && TS.p && TS.r && !TR_(TS.w, TS.p).includes(TS.r)) delete TS.r;
+  $('#tz').value = TS.w ? TS.w + (TS.p ? '/' + TS.p + (TS.r ? ' R' + TS.r : '') : '') : '';
+  $('#tzpick').innerHTML = tyrePick(); centerChips();
+}
 function tyreSheet(t){
   const isNew = !t; t = t || {season: 'Зимние шипованные', onCar: !(car().tyres||[]).some(x=>x.onCar)};
+  /* новый комплект: подставляем размер с машины — обычно он такой же */
+  const c0 = car(), size = t.size || (isNew ? ((c0.tyres || []).find(x => x.size) || {}).size || (c0.passport || {}).tyre || '' : '');
+  TS = parseTyre(size);
   sheet(`<h2 style="margin-top:0">${isNew?'Новый комплект шин':'Комплект шин'}</h2>
     <label for="ts">Сезон</label><select id="ts">${SEASONS.map(s=>`<option${s===t.season?' selected':''}>${s}</option>`).join('')}</select>
-    <div class="g2"><div><label for="tb">Марка и модель</label><input id="tb" value="${esc(t.brand||'')}" placeholder="Например, Nordman 7"></div><div><label for="tz">Размер</label><input id="tz" value="${esc(t.size||'')}" placeholder="225/45 R17"></div></div>
+    <label for="tb">Марка и модель</label><input id="tb" value="${esc(t.brand||'')}" placeholder="Например, Nordman 7">
+    <label for="tz">Размер</label><input id="tz" class="num" value="${esc(size)}" placeholder="Выберите ниже или впишите, например 185/65 R15">
+    <p class="note">Размер написан на боковине шины, например 185/65 R15: 185 — ширина, 65 — профиль, R15 — диаметр диска.</p>
+    <div id="tzpick">${tyrePick()}</div>
     <label for="ty">Год выпуска</label><input id="ty" class="num" inputmode="numeric" maxlength="4" value="${esc(t.year||'')}" placeholder="2021">
     <p class="note">Год есть на боковине шины в коде DOT: последние 4 цифры — неделя и год. Например, 2321 — 23-я неделя 2021 года.</p>
     <label for="tw">Где лежат, когда не на машине</label><input id="tw" value="${esc(t.where||'')}" placeholder="Гараж, балкон, шиномонтаж на хранении">
@@ -261,7 +293,9 @@ function tyreSheet(t){
     () => { const c = car(); c.tyres = c.tyres || []; const y = num(val('ty'));
       const x = Object.assign(isNew ? {id: uid()} : t, {season: val('ts'), brand: val('tb'), size: val('tz'), year: y && y > 1980 && y <= yearNow() ? y : '', where: val('tw'), onCar: $('#tc').checked});
       if (x.onCar) c.tyres.forEach(o => { if (o !== x) o.onCar = false; });
+      if (x.size && !(c.passport || {}).tyre) (c.passport = c.passport || {}).tyre = x.size;
       if (isNew) c.tyres.push(x); });
+  centerChips();
 }
 
 /* ---------- паспорт машины ---------- */
@@ -766,6 +800,9 @@ document.addEventListener('click', e => {
   if (d.find) { D.lastCode = d.find; save(); render(); }
   if (d.every) { S.oil.every = d.every; render(); }
   if (d.gevery) { S.gear.every = d.gevery; const y = window.scrollY; render(); window.scrollTo(0, y); }
+  if (d.tw) { tyreSet('w', d.tw); return; }
+  if (d.tp) { tyreSet('p', d.tp); return; }
+  if (d.tr) { tyreSet('r', d.tr); return; }
   if (d.cal) { calSheet(d.cal); }
   if (d.photo) { const l = D.log.find(x => x.id === d.photo); $('#sheetBody').innerHTML = `<h2 style="margin-top:0">${esc(l.kind)}</h2><p class="sub">${fd(l.date)} · ${km(l.km)}</p><img src="${esc(l.photo)}" alt="Фото к записи" style="width:100%;border-radius:12px"><div class="row" style="margin-top:12px"><button class="ghost" data-delphoto="${esc(l.id)}" style="color:var(--bad)">Удалить фото</button><button class="sp" data-act="close">Закрыть</button></div>`; $('#sheet').classList.add('on'); if (tg && tg.BackButton) tg.BackButton.show(); }
   if (d.delphoto) { const l = D.log.find(x => x.id === d.delphoto); delete l.photo; save(); closeSheet(); render(); }
@@ -795,6 +832,7 @@ const onS = e => {
   else updateCalc();
 };
 document.addEventListener('input', onS);
+document.addEventListener('input', e => { if (e.target.id === 'tz') { TS = parseTyre(e.target.value); $('#tzpick').innerHTML = tyrePick(); } });
 document.addEventListener('input', e => { if (e.target.id === 'f-vin') { const h = $('#vin-hint'); if (h) h.textContent = vinHint(e.target.value); } });
 document.addEventListener('input', e => {
   const id = e.target.id;
